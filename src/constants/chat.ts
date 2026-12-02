@@ -14,15 +14,15 @@ export const TRENDING_INTERESTS = [
 ];
 
 export const COUNTRIES: CountryOption[] = [
-  { code: 'GLOBAL', name: 'Global (Anywhere)', flag: '🌍' },
-  { code: 'IN', name: 'India', flag: '🇮🇳' },
-  { code: 'US', name: 'United States', flag: '🇺🇸' },
-  { code: 'GB', name: 'United Kingdom', flag: '🇬🇧' },
-  { code: 'CA', name: 'Canada', flag: '🇨🇦' },
-  { code: 'DE', name: 'Germany', flag: '🇩🇪' },
-  { code: 'JP', name: 'Japan', flag: '🇯🇵' },
-  { code: 'AU', name: 'Australia', flag: '🇦🇺' },
-  { code: 'BR', name: 'Brazil', flag: '🇧🇷' }
+  { code: 'GLOBAL', name: 'Global (Anywhere)', flag: 'GLOBAL' },
+  { code: 'IN', name: 'India', flag: 'IN' },
+  { code: 'US', name: 'United States', flag: 'US' },
+  { code: 'GB', name: 'United Kingdom', flag: 'GB' },
+  { code: 'CA', name: 'Canada', flag: 'CA' },
+  { code: 'DE', name: 'Germany', flag: 'DE' },
+  { code: 'JP', name: 'Japan', flag: 'JP' },
+  { code: 'AU', name: 'Australia', flag: 'AU' },
+  { code: 'BR', name: 'Brazil', flag: 'BR' }
 ];
 
 export const ICEBREAKERS = [
@@ -31,8 +31,6 @@ export const ICEBREAKERS = [
   "What's the best movie or show you watched recently?",
   'Working on any cool projects right now?'
 ];
-
-export const QUICK_EMOJIS = ['👋', '😂', '🔥', '❤️', '👏', '😮', '✨', '🙌', '🎧', '💻'];
 
 export const REPORT_REASONS = [
   'Inappropriate video or content',

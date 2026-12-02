@@ -6,13 +6,14 @@ import {
   Mic,
   MicOff,
   Plus,
+  SwitchCamera,
   Video,
   VideoOff,
-  X,
-  Zap
+  X
 } from 'lucide-react';
 import { COUNTRIES, TRENDING_INTERESTS } from '../constants/chat';
 import type { ChatMode } from '../types/chat';
+import type { CameraFacing } from '../hooks/useMediaStream';
 
 interface LobbyViewProps {
   chatMode: ChatMode;
@@ -33,8 +34,11 @@ interface LobbyViewProps {
   micEnabled: boolean;
   camEnabled: boolean;
   mirrorVideo: boolean;
+  facingMode: CameraFacing;
+  switchingCamera: boolean;
   lobbyVideoRef: RefObject<HTMLVideoElement | null>;
   onEnableCamera: () => void;
+  onSwitchCamera: () => void;
   onStopCamera: () => void;
   onToggleMic: () => void;
   onToggleCam: () => void;
@@ -59,8 +63,11 @@ export function LobbyView({
   micEnabled,
   camEnabled,
   mirrorVideo,
+  facingMode,
+  switchingCamera,
   lobbyVideoRef,
   onEnableCamera,
+  onSwitchCamera,
   onStopCamera,
   onToggleMic,
   onToggleCam
@@ -71,33 +78,31 @@ export function LobbyView({
         {/* Left Column: Hero & Matchmaking Card */}
         <div className="lg:col-span-7 space-y-6">
           <div className="space-y-3">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.05] border border-white/[0.08] text-xs font-medium text-cyan-300">
-              <Zap className="w-3.5 h-3.5" />
-              <span>Zero sign-up • Instant 1-on-1 Video &amp; Text</span>
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full liquid-pill text-xs font-medium text-zinc-200">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#0A84FF]" />
+              <span>Instant 1-on-1 Video &amp; Text</span>
             </div>
-            <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-white leading-[1.1]">
+            <h1 className="text-3xl sm:text-5xl font-semibold tracking-tight text-white leading-[1.08]">
               Meet someone new,{' '}
-              <span className="bg-gradient-to-r from-violet-400 via-fuchsia-400 to-cyan-400 bg-clip-text text-transparent">
-                instantly.
-              </span>
+              <span className="text-zinc-400">instantly.</span>
             </h1>
             <p className="text-zinc-400 text-sm sm:text-base max-w-xl leading-relaxed">
-              Match face-to-face or over text with people who share your exact interests. Clean,
-              moderated, and built for effortless conversations.
+              Match face-to-face or over text with people who share your interests. Clean, private,
+              and built for effortless conversations.
             </p>
           </div>
 
-          {/* Matchmaking Glass Card */}
-          <div className="rounded-3xl bg-zinc-900/65 backdrop-blur-2xl border border-white/[0.09] p-5 sm:p-6 shadow-2xl shadow-black/40 space-y-5">
-            {/* Mode Selector */}
-            <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-black/40 border border-white/[0.06]">
+          {/* Matchmaking Liquid Glass Card */}
+          <div className="rounded-[28px] liquid-glass p-5 sm:p-6 space-y-5">
+            {/* iOS Segmented Pill Toggle */}
+            <div className="grid grid-cols-2 gap-1.5 p-1.5 rounded-full bg-black/35 border border-white/[0.1]">
               <button
                 type="button"
                 onClick={() => onChatModeChange('video')}
-                className={`flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-medium transition-all ${
+                className={`flex items-center justify-center gap-2 py-2.5 px-4 rounded-full text-sm font-medium transition-all ${
                   chatMode === 'video'
-                    ? 'bg-gradient-to-r from-violet-600 to-indigo-600 text-white shadow-lg shadow-violet-600/25'
-                    : 'text-zinc-400 hover:text-white'
+                    ? 'bg-white text-[#0b0d12] shadow-md'
+                    : 'text-zinc-300 hover:text-white'
                 }`}
               >
                 <Video className="w-4 h-4" />
@@ -106,10 +111,10 @@ export function LobbyView({
               <button
                 type="button"
                 onClick={() => onChatModeChange('text')}
-                className={`flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-medium transition-all ${
+                className={`flex items-center justify-center gap-2 py-2.5 px-4 rounded-full text-sm font-medium transition-all ${
                   chatMode === 'text'
-                    ? 'bg-gradient-to-r from-violet-600 to-indigo-600 text-white shadow-lg shadow-violet-600/25'
-                    : 'text-zinc-400 hover:text-white'
+                    ? 'bg-white text-[#0b0d12] shadow-md'
+                    : 'text-zinc-300 hover:text-white'
                 }`}
               >
                 <MessageSquare className="w-4 h-4" />
@@ -122,25 +127,25 @@ export function LobbyView({
               <div className="flex items-center justify-between">
                 <label
                   htmlFor="interest-input"
-                  className="text-xs font-semibold uppercase tracking-wider text-zinc-400"
+                  className="text-xs font-medium tracking-wide text-zinc-400"
                 >
                   Shared Interests (Optional)
                 </label>
                 <span className="text-xs text-zinc-500">{interests.length}/8</span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 p-2.5 rounded-2xl bg-black/40 border border-white/[0.08] focus-within:border-violet-500/60 transition-colors">
+              <div className="flex flex-wrap items-center gap-2 p-2.5 rounded-2xl bg-black/30 border border-white/[0.1] focus-within:border-[#0A84FF]/70 transition-colors">
                 {interests.map((tag) => (
                   <span
                     key={tag}
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-violet-500/20 text-violet-200 border border-violet-500/30"
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-white/[0.12] text-white border border-white/[0.16]"
                   >
-                    #{tag}
+                    {tag}
                     <button
                       type="button"
                       onClick={() => onRemoveInterest(tag)}
                       aria-label={`Remove ${tag}`}
-                      className="hover:text-white transition-colors"
+                      className="text-zinc-300 hover:text-white transition-colors"
                     >
                       <X className="w-3 h-3" />
                     </button>
@@ -166,7 +171,7 @@ export function LobbyView({
                   <button
                     type="button"
                     onClick={() => onAddInterest(interestInput)}
-                    className="p-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white transition-colors"
+                    className="p-1.5 rounded-full bg-[#0A84FF] hover:bg-[#1a8eff] text-white transition-colors"
                     aria-label="Add interest"
                   >
                     <Plus className="w-3.5 h-3.5" />
@@ -185,7 +190,7 @@ export function LobbyView({
                       key={topic}
                       type="button"
                       onClick={() => onAddInterest(topic)}
-                      className="px-2.5 py-1 rounded-full text-xs text-zinc-400 bg-white/[0.03] hover:bg-white/[0.08] hover:text-zinc-200 border border-white/[0.06] transition-colors"
+                      className="px-3 py-1 rounded-full text-xs text-zinc-300 bg-white/[0.05] hover:bg-white/[0.12] hover:text-white border border-white/[0.1] transition-colors"
                     >
                       + {topic}
                     </button>
@@ -198,20 +203,20 @@ export function LobbyView({
               <div className="space-y-1.5">
                 <label
                   htmlFor="country-select"
-                  className="text-xs font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5"
+                  className="text-xs font-medium tracking-wide text-zinc-400 flex items-center gap-1.5"
                 >
-                  <Globe className="w-3.5 h-3.5 text-cyan-400" />
-                  Region Filter
+                  <Globe className="w-3.5 h-3.5 text-[#0A84FF]" />
+                  Region
                 </label>
                 <select
                   id="country-select"
                   value={selectedCountry}
                   onChange={(e) => onCountryChange(e.target.value)}
-                  className="w-full rounded-xl bg-black/50 border border-white/[0.1] px-3.5 py-2.5 text-sm text-zinc-100 focus:outline-none focus:border-violet-500/60"
+                  className="w-full rounded-2xl bg-black/35 border border-white/[0.12] px-3.5 py-2.5 text-sm text-zinc-100 focus:outline-none focus:border-[#0A84FF]/70"
                 >
                   {COUNTRIES.map((c) => (
                     <option key={c.code} value={c.code} className="bg-zinc-900 text-zinc-100">
-                      {c.flag} {c.name}
+                      {c.name}
                     </option>
                   ))}
                 </select>
@@ -223,14 +228,14 @@ export function LobbyView({
                     type="checkbox"
                     checked={ageConfirmed}
                     onChange={(e) => onAgeConfirmedChange(e.target.checked)}
-                    className="mt-0.5 w-4 h-4 rounded border-white/20 bg-black/50 text-violet-600 focus:ring-violet-500"
+                    className="mt-0.5 w-4 h-4 rounded border-white/25 bg-black/40 accent-[#0A84FF]"
                   />
                   <span className="text-xs text-zinc-400 leading-snug">
                     I confirm I am <strong className="text-zinc-200">18+</strong> and agree to the{' '}
                     <button
                       type="button"
                       onClick={onOpenSafety}
-                      className="text-violet-400 hover:underline"
+                      className="text-[#0A84FF] hover:underline"
                     >
                       Community Rules
                     </button>
@@ -240,11 +245,11 @@ export function LobbyView({
               </div>
             </div>
 
-            {/* Start CTA */}
+            {/* Primary Apple-style CTA */}
             <button
               type="button"
               onClick={onStartMatch}
-              className="w-full py-3.5 px-6 rounded-2xl font-semibold text-sm sm:text-base text-white bg-gradient-to-r from-violet-600 via-indigo-600 to-cyan-500 hover:brightness-110 active:scale-[0.99] transition-all shadow-xl shadow-violet-600/25 flex items-center justify-center gap-2.5"
+              className="w-full py-3.5 px-6 rounded-full font-semibold text-sm sm:text-base text-white bg-[#0A84FF] hover:bg-[#1a8eff] active:scale-[0.99] transition-all shadow-[0_12px_32px_rgba(10,132,255,0.35)] flex items-center justify-center gap-2.5"
             >
               {chatMode === 'video' ? (
                 <>
@@ -261,25 +266,27 @@ export function LobbyView({
           </div>
         </div>
 
-        {/* Right Column: Live Camera Check & Feature Highlights */}
+        {/* Right Column: Live Camera Check */}
         <div className="lg:col-span-5 space-y-4">
-          <div className="rounded-3xl bg-zinc-900/65 backdrop-blur-2xl border border-white/[0.09] overflow-hidden shadow-2xl shadow-black/40">
-            <div className="relative aspect-[4/3] bg-gradient-to-br from-zinc-900 via-zinc-950 to-indigo-950/60 flex items-center justify-center overflow-hidden">
+          <div className="rounded-[28px] liquid-glass overflow-hidden">
+            <div className="relative aspect-[4/3] bg-zinc-950/80 flex items-center justify-center overflow-hidden">
               {cameraActive && camEnabled ? (
                 <video
                   ref={lobbyVideoRef}
                   autoPlay
                   playsInline
                   muted
-                  className={`w-full h-full object-cover ${mirrorVideo ? 'scale-x-[-1]' : ''}`}
+                  className={`w-full h-full object-cover ${
+                    mirrorVideo && facingMode === 'user' ? 'scale-x-[-1]' : ''
+                  }`}
                 />
               ) : (
                 <div className="text-center px-6 space-y-3">
-                  <div className="w-16 h-16 mx-auto rounded-2xl bg-white/[0.05] border border-white/[0.1] flex items-center justify-center">
-                    <Camera className="w-7 h-7 text-violet-400" />
+                  <div className="w-16 h-16 mx-auto rounded-2xl liquid-pill flex items-center justify-center">
+                    <Camera className="w-7 h-7 text-zinc-200" />
                   </div>
                   <div className="space-y-1">
-                    <p className="text-sm font-medium text-zinc-200">
+                    <p className="text-sm font-medium text-zinc-100">
                       {cameraActive ? 'Camera paused' : 'Check your camera & mic'}
                     </p>
                     <p className="text-xs text-zinc-400 max-w-xs mx-auto">
@@ -291,35 +298,35 @@ export function LobbyView({
                     <button
                       type="button"
                       onClick={onEnableCamera}
-                      className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.12] text-xs font-medium text-white transition-colors"
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-full liquid-pill hover:bg-white/[0.16] text-xs font-medium text-white transition-colors"
                     >
-                      <Video className="w-3.5 h-3.5 text-cyan-400" />
+                      <Video className="w-3.5 h-3.5 text-[#0A84FF]" />
                       Enable Camera Preview
                     </button>
                   )}
                 </div>
               )}
 
-              {/* Top status pill */}
-              <div className="absolute top-3 left-3 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/55 backdrop-blur-md border border-white/10 text-[11px] text-zinc-200">
+              {/* Top floating status pill */}
+              <div className="absolute top-3 left-3 flex items-center gap-1.5 px-3 py-1 rounded-full liquid-glass-dark text-[11px] text-zinc-200">
                 <span
                   className={`w-2 h-2 rounded-full ${
-                    cameraActive ? 'bg-emerald-400' : 'bg-zinc-500'
+                    cameraActive ? 'bg-[#30D158]' : 'bg-zinc-500'
                   }`}
                 />
-                <span>{cameraActive ? 'Local Feed Live' : 'Camera Standby'}</span>
+                <span>{cameraActive ? 'Camera Live' : 'Standby'}</span>
               </div>
 
-              {/* Quick pre-call controls */}
-              <div className="absolute bottom-3 inset-x-3 flex items-center justify-center gap-2">
+              {/* Floating pre-call pill controls */}
+              <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-2 px-2.5 py-1.5 rounded-full liquid-glass-dark">
                 <button
                   type="button"
                   onClick={onToggleMic}
                   aria-label={micEnabled ? 'Mute mic' : 'Unmute mic'}
-                  className={`p-2.5 rounded-xl backdrop-blur-md border transition-colors ${
+                  className={`p-2.5 rounded-full transition-colors ${
                     micEnabled
-                      ? 'bg-black/55 border-white/15 text-white hover:bg-black/75'
-                      : 'bg-rose-500/80 border-rose-400/40 text-white'
+                      ? 'bg-white/[0.1] text-white hover:bg-white/[0.18]'
+                      : 'bg-[#FF453A] text-white'
                   }`}
                 >
                   {micEnabled ? <Mic className="w-4 h-4" /> : <MicOff className="w-4 h-4" />}
@@ -328,39 +335,57 @@ export function LobbyView({
                   type="button"
                   onClick={cameraActive ? onToggleCam : onEnableCamera}
                   aria-label={camEnabled ? 'Turn off camera' : 'Turn on camera'}
-                  className={`p-2.5 rounded-xl backdrop-blur-md border transition-colors ${
+                  className={`p-2.5 rounded-full transition-colors ${
                     camEnabled && cameraActive
-                      ? 'bg-black/55 border-white/15 text-white hover:bg-black/75'
-                      : 'bg-white/10 border-white/15 text-zinc-200 hover:bg-white/20'
+                      ? 'bg-white/[0.1] text-white hover:bg-white/[0.18]'
+                      : 'bg-white/[0.06] text-zinc-300 hover:bg-white/[0.14]'
                   }`}
                 >
                   {camEnabled ? <Video className="w-4 h-4" /> : <VideoOff className="w-4 h-4" />}
                 </button>
                 {cameraActive && (
-                  <button
-                    type="button"
-                    onClick={onStopCamera}
-                    className="px-3 py-2 rounded-xl bg-black/55 hover:bg-black/75 border border-white/15 text-xs text-zinc-300 backdrop-blur-md transition-colors"
-                  >
-                    Stop
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={onSwitchCamera}
+                      disabled={switchingCamera}
+                      aria-label="Switch front or back camera"
+                      title={
+                        facingMode === 'user' ? 'Switch to Back Camera' : 'Switch to Front Camera'
+                      }
+                      className={`p-2.5 rounded-full transition-colors disabled:opacity-50 ${
+                        facingMode === 'environment'
+                          ? 'bg-[#0A84FF]/30 text-[#64D2FF] border border-[#0A84FF]/50'
+                          : 'bg-white/[0.1] text-white hover:bg-white/[0.18]'
+                      }`}
+                    >
+                      <SwitchCamera className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onStopCamera}
+                      className="px-3 py-2 rounded-full bg-white/[0.08] hover:bg-white/[0.16] text-xs font-medium text-zinc-200 transition-colors"
+                    >
+                      Stop
+                    </button>
+                  </>
                 )}
               </div>
             </div>
 
-            {/* Quick Feature Strip */}
-            <div className="p-4 grid grid-cols-3 gap-2 border-t border-white/[0.07] bg-black/25 text-center">
-              <div className="space-y-0.5">
+            {/* Clean Feature Strip */}
+            <div className="p-4 grid grid-cols-2 sm:grid-cols-3 gap-2 border-t border-white/[0.1] bg-black/20 text-center">
+              <div className="hidden sm:block space-y-0.5">
                 <p className="text-xs font-semibold text-white">Esc to Skip</p>
-                <p className="text-[11px] text-zinc-500">Fast rematch</p>
+                <p className="text-[11px] text-zinc-400">Fast rematch</p>
               </div>
-              <div className="space-y-0.5 border-x border-white/[0.07]">
+              <div className="space-y-0.5 sm:border-x border-white/[0.1]">
                 <p className="text-xs font-semibold text-white">Blur Shield</p>
-                <p className="text-[11px] text-zinc-500">1-tap privacy</p>
+                <p className="text-[11px] text-zinc-400">1-tap privacy</p>
               </div>
-              <div className="space-y-0.5">
+              <div className="space-y-0.5 border-l sm:border-l-0 border-white/[0.1]">
                 <p className="text-xs font-semibold text-white">HD WebRTC</p>
-                <p className="text-[11px] text-zinc-500">Low latency</p>
+                <p className="text-[11px] text-zinc-400">Low latency</p>
               </div>
             </div>
           </div>

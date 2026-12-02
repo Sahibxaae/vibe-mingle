@@ -42,12 +42,10 @@ export default function App() {
   const [partnerBlurred, setPartnerBlurred] = useState(false);
   const [partner, setPartner] = useState<PartnerSession | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [messageInput, setMessageInput] = useState('');
   const [skipConfirming, setSkipConfirming] = useState(false);
   const [partnerTyping, setPartnerTyping] = useState(false);
   const [sessionSeconds, setSessionSeconds] = useState(0);
   const [reactions, setReactions] = useState<FloatingReaction[]>([]);
-  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
 
   // Modals & notifications
   const [showSettings, setShowSettings] = useState(false);
@@ -69,10 +67,11 @@ export default function App() {
   });
 
   // Refs
-  const chatEndRef = useRef<HTMLDivElement | null>(null);
   const searchTimerRef = useRef<number | null>(null);
   const skipResetTimerRef = useRef<number | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const typingTimerRef = useRef<number | null>(null);
+  const replaceVideoTrackRef = useRef<((track: MediaStreamTrack) => void) | null>(null);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -95,13 +94,17 @@ export default function App() {
       if (searchTimerRef.current) window.clearTimeout(searchTimerRef.current);
       if (skipResetTimerRef.current) window.clearTimeout(skipResetTimerRef.current);
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+      if (typingTimerRef.current) window.clearTimeout(typingTimerRef.current);
     };
   }, []);
 
   const media = useMediaStream({
     status,
     chatMode,
-    onToast: showToast
+    onToast: showToast,
+    onVideoTrackReplaced: useCallback((track: MediaStreamTrack) => {
+      replaceVideoTrackRef.current?.(track);
+    }, [])
   });
 
   const spawnReaction = useCallback((emoji: string) => {
@@ -115,6 +118,7 @@ export default function App() {
 
   const handleIncomingMessage = useCallback(
     (text: string) => {
+      if (typingTimerRef.current) window.clearTimeout(typingTimerRef.current);
       setPartnerTyping(false);
       setMessages((prev) => [
         ...prev,
@@ -132,7 +136,10 @@ export default function App() {
 
   const handleIncomingTyping = useCallback(() => {
     setPartnerTyping(true);
-    window.setTimeout(() => setPartnerTyping(false), 1800);
+    if (typingTimerRef.current) window.clearTimeout(typingTimerRef.current);
+    typingTimerRef.current = window.setTimeout(() => {
+      setPartnerTyping(false);
+    }, 1800);
   }, []);
 
   // Local BroadcastChannel fallback when signaling server is offline
@@ -160,7 +167,7 @@ export default function App() {
           {
             id: `sys-${Date.now()}`,
             sender: 'system',
-            text: `${matchSummary} • Say hello! Press Esc or Next anytime to skip.`,
+            text: `${matchSummary} • Say hello! Tap Next anytime to skip.`,
             timestamp: formatTime()
           }
         ]);
@@ -185,6 +192,8 @@ export default function App() {
     onReaction: spawnReaction
   });
 
+  replaceVideoTrackRef.current = webrtc.replaceVideoTrack;
+
   // Session duration timer
   useEffect(() => {
     if (status !== 'connected') {
@@ -196,11 +205,6 @@ export default function App() {
     }, 1000);
     return () => window.clearInterval(interval);
   }, [status]);
-
-  // Auto-scroll chat
-  useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, partnerTyping]);
 
   // Interest tags helpers
   const addInterest = useCallback(
@@ -320,7 +324,6 @@ export default function App() {
     setStatus('lobby');
     setPartner(null);
     setSkipConfirming(false);
-    setShowEmojiPicker(false);
   }, [webrtc]);
 
   // Keyboard shortcut: Esc to skip or close modals
@@ -351,48 +354,47 @@ export default function App() {
 
   // Send message
   const sendMessage = useCallback(
-    (customText?: string) => {
-      const text = (customText ?? messageInput).trim();
-      if (!text || status !== 'connected') return;
+    (text: string) => {
+      const clean = text.trim();
+      if (!clean || status !== 'connected') return;
 
       const msg: ChatMessage = {
         id: `me-${Date.now()}-${Math.random()}`,
         sender: 'me',
-        text,
+        text: clean,
         timestamp: formatTime()
       };
       setMessages((prev) => [...prev, msg]);
-      if (!customText) setMessageInput('');
-      setShowEmojiPicker(false);
 
       if (webrtc.socketConnected && !partner?.isLocalTabPeer) {
-        webrtc.sendMessage(text);
+        webrtc.sendMessage(clean);
       } else {
-        localChannel.broadcastMessage(text);
+        localChannel.broadcastMessage(clean);
       }
     },
-    [messageInput, status, webrtc, partner?.isLocalTabPeer, localChannel]
+    [status, webrtc, partner?.isLocalTabPeer, localChannel]
   );
 
-  const handleTypingChange = (val: string) => {
-    setMessageInput(val);
-    if (status === 'connected' && val.trim().length > 0) {
-      if (webrtc.socketConnected && !partner?.isLocalTabPeer) {
-        webrtc.sendTyping();
-      } else {
-        localChannel.broadcastTyping();
-      }
-    }
-  };
-
-  const triggerReaction = (emoji: string) => {
-    spawnReaction(emoji);
+  const handleTyping = useCallback(() => {
+    if (status !== 'connected') return;
     if (webrtc.socketConnected && !partner?.isLocalTabPeer) {
-      webrtc.sendReaction(emoji);
+      webrtc.sendTyping();
     } else {
-      localChannel.broadcastReaction(emoji);
+      localChannel.broadcastTyping();
     }
-  };
+  }, [status, webrtc, partner?.isLocalTabPeer, localChannel]);
+
+  const triggerReaction = useCallback(
+    (key: string) => {
+      spawnReaction(key);
+      if (webrtc.socketConnected && !partner?.isLocalTabPeer) {
+        webrtc.sendReaction(key);
+      } else {
+        localChannel.broadcastReaction(key);
+      }
+    },
+    [spawnReaction, webrtc, partner?.isLocalTabPeer, localChannel]
+  );
 
   const submitReport = () => {
     setShowReport(false);
@@ -405,12 +407,12 @@ export default function App() {
     COUNTRIES.find((c) => c.code === selectedCountry) || COUNTRIES[0];
 
   return (
-    <div className="min-h-screen bg-[#07080d] text-zinc-100 font-sans antialiased selection:bg-violet-500/30 selection:text-white relative overflow-x-hidden flex flex-col">
-      {/* Ambient Aurora Backdrop */}
+    <div className="min-h-screen bg-[#0b0d12] text-[#f5f5f7] antialiased selection:bg-[#0A84FF]/30 selection:text-white relative overflow-x-hidden flex flex-col">
+      {/* Subtle iOS-style Ambient Mesh Backdrop (no neon gradients) */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden z-0">
-        <div className="absolute -top-40 -left-32 w-96 h-96 rounded-full bg-violet-600/20 blur-[120px]" />
-        <div className="absolute top-1/3 -right-32 w-96 h-96 rounded-full bg-cyan-500/15 blur-[130px]" />
-        <div className="absolute -bottom-40 left-1/3 w-96 h-96 rounded-full bg-fuchsia-600/10 blur-[130px]" />
+        <div className="absolute -top-48 left-1/4 w-[34rem] h-[34rem] rounded-full bg-sky-200/[0.06] blur-[140px]" />
+        <div className="absolute top-1/3 -right-32 w-[30rem] h-[30rem] rounded-full bg-slate-300/[0.05] blur-[150px]" />
+        <div className="absolute -bottom-48 -left-24 w-[32rem] h-[32rem] rounded-full bg-blue-400/[0.06] blur-[150px]" />
       </div>
 
       <Header
@@ -443,19 +445,22 @@ export default function App() {
             micEnabled={media.micEnabled}
             camEnabled={media.camEnabled}
             mirrorVideo={settings.mirrorVideo}
+            facingMode={media.facingMode}
+            switchingCamera={media.switchingCamera}
             lobbyVideoRef={media.lobbyVideoRef}
             onEnableCamera={media.enableCamera}
+            onSwitchCamera={media.switchCamera}
             onStopCamera={media.stopCamera}
             onToggleMic={media.toggleMic}
             onToggleCam={media.toggleCam}
           />
         ) : (
-          <div className="max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 flex-1 flex flex-col gap-4 min-h-0">
+          <div className="max-w-7xl w-full mx-auto px-2 sm:px-6 py-2 sm:py-4 flex-1 flex flex-col min-h-0 h-[calc(100dvh-4.5rem)] lg:h-auto">
             <div
-              className={`flex-1 grid gap-4 min-h-[540px] ${
+              className={`flex-1 min-h-0 ${
                 chatMode === 'video'
-                  ? 'grid-cols-1 lg:grid-cols-12'
-                  : 'grid-cols-1 max-w-3xl w-full mx-auto'
+                  ? 'flex flex-col lg:grid lg:grid-cols-12 gap-2.5 sm:gap-4'
+                  : 'flex flex-col max-w-3xl w-full mx-auto'
               }`}
             >
               {chatMode === 'video' && (
@@ -474,11 +479,14 @@ export default function App() {
                   camEnabled={media.camEnabled}
                   micEnabled={media.micEnabled}
                   mirrorVideo={settings.mirrorVideo}
+                  facingMode={media.facingMode}
+                  switchingCamera={media.switchingCamera}
                   remoteStream={webrtc.remoteStream}
                   pipVideoRef={media.pipVideoRef}
                   onToggleMic={media.toggleMic}
                   onToggleCam={media.toggleCam}
                   onEnableCamera={media.enableCamera}
+                  onSwitchCamera={media.switchCamera}
                   skipConfirming={skipConfirming}
                   onSkip={handleSkip}
                   onLeave={leaveToLobby}
@@ -493,14 +501,9 @@ export default function App() {
                 sessionSeconds={sessionSeconds}
                 messages={messages}
                 partnerTyping={partnerTyping}
-                messageInput={messageInput}
-                showEmojiPicker={showEmojiPicker}
                 skipConfirming={skipConfirming}
-                chatEndRef={chatEndRef}
-                onTypingChange={handleTypingChange}
+                onTyping={handleTyping}
                 onSendMessage={sendMessage}
-                onToggleEmojiPicker={() => setShowEmojiPicker((s) => !s)}
-                onAppendEmoji={(em) => setMessageInput((prev) => prev + em)}
                 onSkip={handleSkip}
                 onOpenReport={() => setShowReport(true)}
                 onLeave={leaveToLobby}

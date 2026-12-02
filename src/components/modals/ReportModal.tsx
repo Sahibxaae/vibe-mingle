@@ -23,19 +23,19 @@ export function ReportModal({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="w-full max-w-md rounded-3xl bg-zinc-900 border border-white/10 p-6 shadow-2xl space-y-4">
+    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-md flex items-center justify-center p-4">
+      <div className="w-full max-w-md rounded-[28px] liquid-glass-dark p-6 space-y-4">
         <div className="flex items-center justify-between">
           <h3 className="text-lg font-semibold text-white flex items-center gap-2">
-            <ShieldAlert className="w-5 h-5 text-rose-400" />
+            <ShieldAlert className="w-5 h-5 text-[#FF453A]" />
             Report &amp; Skip Match
           </h3>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl hover:bg-white/10 text-zinc-400 hover:text-white"
+            className="p-2 rounded-full bg-white/[0.08] hover:bg-white/[0.16] text-zinc-300 hover:text-white transition-colors"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
@@ -45,10 +45,10 @@ export function ReportModal({
               key={item}
               type="button"
               onClick={() => onReasonChange(item)}
-              className={`w-full text-left px-3.5 py-2.5 rounded-xl text-sm border transition-colors ${
+              className={`w-full text-left px-3.5 py-2.5 rounded-2xl text-sm border transition-colors ${
                 reason === item
-                  ? 'bg-rose-500/15 border-rose-500/50 text-rose-200'
-                  : 'bg-white/[0.03] border-white/[0.07] text-zinc-300 hover:bg-white/[0.06]'
+                  ? 'bg-[#FF453A]/20 border-[#FF453A]/60 text-white'
+                  : 'bg-white/[0.05] border-white/[0.1] text-zinc-300 hover:bg-white/[0.1]'
               }`}
             >
               {item}
@@ -61,21 +61,21 @@ export function ReportModal({
           value={notes}
           onChange={(e) => onNotesChange(e.target.value)}
           placeholder="Optional details for moderation..."
-          className="w-full rounded-xl bg-black/40 border border-white/10 px-3.5 py-2 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-rose-500/50"
+          className="w-full rounded-2xl bg-black/35 border border-white/[0.14] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#FF453A]/60"
         />
 
         <div className="flex gap-2">
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-sm font-medium text-zinc-200"
+            className="flex-1 py-2.5 rounded-full bg-white/[0.1] hover:bg-white/[0.18] text-sm font-medium text-zinc-200 transition-colors"
           >
             Cancel
           </button>
           <button
             type="button"
             onClick={onSubmit}
-            className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-sm font-semibold text-white"
+            className="flex-1 py-2.5 rounded-full bg-[#FF453A] hover:bg-[#ff5a50] text-sm font-semibold text-white transition-colors"
           >
             Report &amp; Skip
           </button>

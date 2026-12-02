@@ -46,29 +46,29 @@ export function SettingsModal({
     {
       key: 'mirrorVideo' as const,
       label: 'Mirror Self-View Camera',
-      desc: 'Flip your local preview horizontally.',
+      desc: 'Flip your front camera preview horizontally.',
       icon: FlipHorizontal2
     }
   ];
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="w-full max-w-md rounded-3xl bg-zinc-900 border border-white/10 p-6 shadow-2xl space-y-5">
+    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-md flex items-center justify-center p-4">
+      <div className="w-full max-w-md rounded-[28px] liquid-glass-dark p-6 space-y-5">
         <div className="flex items-center justify-between">
           <h3 className="text-lg font-semibold text-white flex items-center gap-2">
-            <Settings className="w-5 h-5 text-violet-400" />
-            Chat Preferences
+            <Settings className="w-5 h-5 text-[#0A84FF]" />
+            Preferences
           </h3>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl hover:bg-white/10 text-zinc-400 hover:text-white"
+            className="p-2 rounded-full bg-white/[0.08] hover:bg-white/[0.16] text-zinc-300 hover:text-white transition-colors"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           {items.map((item) => {
             const Icon = item.icon;
             const active = settings[item.key];
@@ -77,23 +77,23 @@ export function SettingsModal({
                 key={item.key}
                 type="button"
                 onClick={() => onToggleSetting(item.key)}
-                className="w-full flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.07] text-left transition-colors"
+                className="w-full flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.1] text-left transition-colors"
               >
                 <div className="flex items-start gap-3">
-                  <Icon className="w-4 h-4 text-violet-400 mt-0.5 shrink-0" />
+                  <Icon className="w-4 h-4 text-[#0A84FF] mt-0.5 shrink-0" />
                   <div>
                     <p className="text-sm font-medium text-white">{item.label}</p>
                     <p className="text-xs text-zinc-400">{item.desc}</p>
                   </div>
                 </div>
                 <div
-                  className={`w-10 h-6 rounded-full p-1 transition-colors shrink-0 ${
-                    active ? 'bg-violet-600' : 'bg-zinc-700'
+                  className={`w-11 h-6 rounded-full p-0.5 transition-colors shrink-0 ${
+                    active ? 'bg-[#30D158]' : 'bg-white/[0.18]'
                   }`}
                 >
                   <div
-                    className={`w-4 h-4 rounded-full bg-white transition-transform ${
-                      active ? 'translate-x-4' : 'translate-x-0'
+                    className={`w-5 h-5 rounded-full bg-white shadow-sm transition-transform ${
+                      active ? 'translate-x-5' : 'translate-x-0'
                     }`}
                   />
                 </div>
@@ -105,7 +105,7 @@ export function SettingsModal({
         <button
           type="button"
           onClick={onClose}
-          className="w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-sm font-medium text-white transition-colors"
+          className="w-full py-2.5 rounded-full bg-white/[0.12] hover:bg-white/[0.2] text-sm font-semibold text-white transition-colors"
         >
           Done
         </button>

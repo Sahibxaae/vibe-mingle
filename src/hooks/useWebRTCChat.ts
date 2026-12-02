@@ -269,6 +269,19 @@ export function useWebRTCChat({
     socketRef.current?.emit('reaction', emoji);
   }, []);
 
+  const replaceVideoTrack = useCallback(async (newTrack: MediaStreamTrack) => {
+    const pc = pcRef.current;
+    if (!pc) return;
+    const sender = pc.getSenders().find((s) => s.track?.kind === 'video');
+    if (sender) {
+      try {
+        await sender.replaceTrack(newTrack);
+      } catch {
+        // Ignore if peer connection is closing
+      }
+    }
+  }, []);
+
   return {
     socketConnected,
     onlineCount,
@@ -278,6 +291,7 @@ export function useWebRTCChat({
     leaveRoom,
     sendMessage,
     sendTyping,
-    sendReaction
+    sendReaction,
+    replaceVideoTrack
   };
 }

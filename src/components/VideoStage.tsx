@@ -1,23 +1,29 @@
-import { useEffect, useRef, type RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import {
   Eye,
   EyeOff,
   Flag,
   Flame,
+  Globe,
   Hand,
   Heart,
   Laugh,
   LogOut,
+  Maximize2,
   Mic,
   MicOff,
+  Minimize2,
   Radio,
   SkipForward,
+  Sparkles,
+  SwitchCamera,
   ThumbsUp,
   Users,
   Video,
   VideoOff
 } from 'lucide-react';
 import type { ConnectionStatus, CountryOption, FloatingReaction, PartnerSession } from '../types/chat';
+import type { CameraFacing } from '../hooks/useMediaStream';
 import { formatDuration } from '../utils/format';
 
 interface VideoStageProps {
@@ -30,16 +36,19 @@ interface VideoStageProps {
   onToggleBlur: () => void;
   onRevealBlur: () => void;
   reactions: FloatingReaction[];
-  onTriggerReaction: (emoji: string) => void;
+  onTriggerReaction: (key: string) => void;
   cameraActive: boolean;
   camEnabled: boolean;
   micEnabled: boolean;
   mirrorVideo: boolean;
+  facingMode: CameraFacing;
+  switchingCamera: boolean;
   remoteStream: MediaStream | null;
   pipVideoRef: RefObject<HTMLVideoElement | null>;
   onToggleMic: () => void;
   onToggleCam: () => void;
   onEnableCamera: () => void;
+  onSwitchCamera: () => void;
   skipConfirming: boolean;
   onSkip: () => void;
   onLeave: () => void;
@@ -47,12 +56,19 @@ interface VideoStageProps {
 }
 
 const REACTION_ITEMS = [
-  { e: '👋', icon: Hand, label: 'Wave' },
-  { e: '😂', icon: Laugh, label: 'Laugh' },
-  { e: '🔥', icon: Flame, label: 'Fire' },
-  { e: '❤️', icon: Heart, label: 'Heart' },
-  { e: '👍', icon: ThumbsUp, label: 'Like' }
+  { key: 'wave', icon: Hand, label: 'Wave', color: 'text-[#FFD60A]' },
+  { key: 'laugh', icon: Laugh, label: 'Laugh', color: 'text-[#FFD60A]' },
+  { key: 'fire', icon: Flame, label: 'Fire', color: 'text-[#FF9F0A]' },
+  { key: 'heart', icon: Heart, label: 'Heart', color: 'text-[#FF453A]' },
+  { key: 'like', icon: ThumbsUp, label: 'Like', color: 'text-[#0A84FF]' }
 ];
+
+function ReactionIcon({ name, className }: { name: string; className?: string }) {
+  const match = REACTION_ITEMS.find((item) => item.key === name);
+  const Icon = match ? match.icon : Sparkles;
+  const color = match ? match.color : 'text-zinc-200';
+  return <Icon className={`${className ?? 'w-5 h-5'} ${color}`} />;
+}
 
 export function VideoStage({
   status,
@@ -69,17 +85,21 @@ export function VideoStage({
   camEnabled,
   micEnabled,
   mirrorVideo,
+  facingMode,
+  switchingCamera,
   remoteStream,
   pipVideoRef,
   onToggleMic,
   onToggleCam,
   onEnableCamera,
+  onSwitchCamera,
   skipConfirming,
   onSkip,
   onLeave,
   onOpenReport
 }: VideoStageProps) {
   const remoteVideoRef = useRef<HTMLVideoElement | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
   useEffect(() => {
     if (remoteVideoRef.current) {
@@ -88,18 +108,31 @@ export function VideoStage({
   }, [remoteStream]);
 
   const hasRemoteVideo = Boolean(remoteStream && remoteStream.getVideoTracks().length > 0);
+  const shouldMirrorSelf = mirrorVideo && facingMode === 'user';
 
   return (
-    <div className="lg:col-span-8 flex flex-col gap-3">
-      <div className="relative flex-1 min-h-[340px] sm:min-h-[460px] rounded-3xl bg-zinc-950 border border-white/[0.09] overflow-hidden shadow-2xl flex items-center justify-center">
+    <div
+      className={
+        isFullscreen
+          ? 'fixed inset-0 z-40 bg-[#0b0d12] flex flex-col'
+          : 'flex-[1.2] min-h-0 lg:flex-none lg:col-span-8 flex flex-col'
+      }
+    >
+      <div
+        className={`relative flex-1 min-h-0 ${
+          isFullscreen
+            ? 'h-full rounded-none border-0'
+            : 'h-full lg:h-[calc(100dvh-7rem)] rounded-3xl sm:rounded-[28px] border border-white/[0.14]'
+        } bg-zinc-950 overflow-hidden shadow-[0_24px_60px_rgba(0,0,0,0.55)] flex items-center justify-center`}
+      >
         {/* Partner Stage Backdrop */}
         {status === 'searching' ? (
           <div className="text-center space-y-5 px-6">
             <div className="relative w-24 h-24 mx-auto flex items-center justify-center">
-              <span className="absolute inset-0 rounded-full bg-violet-500/25 animate-ping" />
-              <span className="absolute inset-3 rounded-full bg-cyan-500/20 animate-pulse" />
-              <div className="relative w-16 h-16 rounded-2xl bg-gradient-to-br from-violet-600 to-cyan-500 flex items-center justify-center shadow-lg shadow-violet-500/30">
-                <Radio className="w-8 h-8 text-white animate-pulse" />
+              <span className="absolute inset-0 rounded-full bg-[#0A84FF]/20 animate-ping" />
+              <span className="absolute inset-3 rounded-full bg-white/10 animate-pulse" />
+              <div className="relative w-16 h-16 rounded-full liquid-pill flex items-center justify-center">
+                <Radio className="w-7 h-7 text-[#0A84FF] animate-pulse" />
               </div>
             </div>
             <div className="space-y-1.5">
@@ -115,7 +148,7 @@ export function VideoStage({
           </div>
         ) : (
           /* Connected Remote Video Stage */
-          <div className="relative w-full h-full flex items-center justify-center bg-gradient-to-br from-slate-900 via-zinc-950 to-violet-950/60">
+          <div className="relative w-full h-full flex items-center justify-center bg-gradient-to-b from-zinc-900/90 to-[#0b0d12]">
             {hasRemoteVideo ? (
               <video
                 ref={remoteVideoRef}
@@ -131,8 +164,8 @@ export function VideoStage({
                   partnerBlurred ? 'blur-2xl scale-105 opacity-40' : ''
                 }`}
               >
-                <div className="w-24 h-24 mx-auto rounded-full bg-gradient-to-tr from-violet-500/30 via-indigo-500/30 to-cyan-400/30 border border-white/15 flex items-center justify-center shadow-2xl">
-                  <Users className="w-10 h-10 text-violet-200" />
+                <div className="w-24 h-24 mx-auto rounded-full liquid-glass flex items-center justify-center">
+                  <Users className="w-10 h-10 text-zinc-200" />
                 </div>
                 <div className="space-y-1">
                   <p className="text-base sm:text-lg font-semibold text-white">
@@ -142,7 +175,7 @@ export function VideoStage({
                   </p>
                   <p className="text-xs sm:text-sm text-zinc-400 max-w-sm mx-auto">
                     {partner?.isLocalTabPeer
-                      ? 'Start the signaling server (`npm run dev`) to match with real users.'
+                      ? 'Start the signaling server (npm run dev) to match with real users.'
                       : 'Your partner has not turned on their camera yet, or video is connecting.'}
                   </p>
                 </div>
@@ -151,9 +184,9 @@ export function VideoStage({
                     {partner.sharedInterests.map((tag) => (
                       <span
                         key={tag}
-                        className="px-2.5 py-1 rounded-full text-xs font-medium bg-violet-500/20 text-violet-200 border border-violet-500/30"
+                        className="px-3 py-1 rounded-full text-xs font-medium liquid-pill text-zinc-100"
                       >
-                        #{tag}
+                        {tag}
                       </span>
                     ))}
                   </div>
@@ -163,13 +196,13 @@ export function VideoStage({
 
             {/* Blur Shield Overlay */}
             {partnerBlurred && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/40 backdrop-blur-md z-10">
-                <EyeOff className="w-8 h-8 text-zinc-300" />
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/45 backdrop-blur-xl z-10">
+                <EyeOff className="w-8 h-8 text-zinc-200" />
                 <p className="text-sm font-medium text-white">Privacy Blur Shield Active</p>
                 <button
                   type="button"
                   onClick={onRevealBlur}
-                  className="px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-medium text-white border border-white/20 transition-colors"
+                  className="px-5 py-2 rounded-full liquid-pill hover:bg-white/20 text-xs font-semibold text-white transition-colors"
                 >
                   Reveal Video
                 </button>
@@ -181,48 +214,69 @@ export function VideoStage({
         {/* Floating Reactions Layer */}
         <div className="pointer-events-none absolute inset-0 overflow-hidden z-20">
           {reactions.map((rx) => (
-            <span
+            <div
               key={rx.id}
               style={{ left: `${rx.left}%` }}
-              className="absolute bottom-20 text-3xl animate-bounce opacity-95 drop-shadow-lg"
+              className="absolute bottom-24 p-2.5 rounded-full liquid-glass-dark animate-bounce"
             >
-              {rx.emoji}
-            </span>
+              <ReactionIcon name={rx.emoji} className="w-6 h-6" />
+            </div>
           ))}
         </div>
 
-        {/* Top Partner Info Overlay */}
-        {status === 'connected' && partner && (
-          <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2 z-20 pointer-events-none">
-            <div className="pointer-events-auto flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-black/55 backdrop-blur-xl border border-white/10 text-xs">
-              <span className="w-2 h-2 rounded-full bg-emerald-400" />
-              <span className="font-medium text-white">
-                {partner.countryFlag} {partner.country}
+        {/* Top Floating Partner Info Pill & Fullscreen/Report */}
+        <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2 z-20 pointer-events-none">
+          {status === 'connected' && partner ? (
+            <div className="pointer-events-auto flex items-center gap-2 px-3 py-1.5 rounded-full liquid-glass-dark text-xs min-w-0">
+              <span className="w-2 h-2 rounded-full bg-[#30D158] shrink-0" />
+              <Globe className="w-3.5 h-3.5 text-[#0A84FF] shrink-0" />
+              <span className="font-medium text-white truncate">{partner.country}</span>
+              <span className="text-zinc-500">•</span>
+              <span className="font-mono text-zinc-300 shrink-0">
+                {formatDuration(sessionSeconds)}
               </span>
-              <span className="text-zinc-400">•</span>
-              <span className="font-mono text-zinc-300">{formatDuration(sessionSeconds)}</span>
             </div>
+          ) : (
+            <div />
+          )}
 
+          <div className="pointer-events-auto flex items-center gap-1.5 shrink-0">
             <button
               type="button"
-              onClick={onOpenReport}
-              className="pointer-events-auto flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-black/55 hover:bg-rose-500/25 backdrop-blur-xl border border-white/10 hover:border-rose-500/40 text-xs text-zinc-300 hover:text-rose-200 transition-colors"
+              onClick={() => setIsFullscreen((f) => !f)}
+              aria-label={isFullscreen ? 'Exit fullscreen video' : 'Fullscreen video'}
+              title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen Video'}
+              className="p-2 rounded-full liquid-glass-dark hover:bg-white/[0.16] text-zinc-200 hover:text-white transition-colors"
             >
-              <Flag className="w-3.5 h-3.5" />
-              <span>Report</span>
+              {isFullscreen ? (
+                <Minimize2 className="w-3.5 h-3.5" />
+              ) : (
+                <Maximize2 className="w-3.5 h-3.5" />
+              )}
             </button>
-          </div>
-        )}
 
-        {/* Local Self-View PIP */}
-        <div className="absolute bottom-20 right-3.5 w-28 sm:w-40 aspect-[4/3] rounded-2xl bg-zinc-900 border border-white/15 overflow-hidden shadow-2xl z-20 flex items-center justify-center">
+            {status === 'connected' && partner && (
+              <button
+                type="button"
+                onClick={onOpenReport}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full liquid-glass-dark hover:bg-[#FF453A]/20 text-xs text-zinc-200 hover:text-[#FF453A] transition-colors"
+              >
+                <Flag className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Report</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Local Self-View Floating Glass PIP */}
+        <div className="absolute bottom-16 sm:bottom-20 right-2.5 sm:right-3.5 w-24 sm:w-40 aspect-[4/3] rounded-2xl liquid-glass-dark overflow-hidden z-20 flex items-center justify-center">
           {cameraActive && camEnabled ? (
             <video
               ref={pipVideoRef}
               autoPlay
               playsInline
               muted
-              className={`w-full h-full object-cover ${mirrorVideo ? 'scale-x-[-1]' : ''}`}
+              className={`w-full h-full object-cover ${shouldMirrorSelf ? 'scale-x-[-1]' : ''}`}
             />
           ) : (
             <div className="text-center p-2">
@@ -231,40 +285,45 @@ export function VideoStage({
             </div>
           )}
           {!micEnabled && (
-            <span className="absolute top-1.5 right-1.5 p-1 rounded-full bg-rose-500/90 text-white">
+            <span className="absolute top-1.5 right-1.5 p-1 rounded-full bg-[#FF453A] text-white">
               <MicOff className="w-2.5 h-2.5" />
             </span>
           )}
         </div>
 
-        {/* Floating Bottom Control Dock */}
+        {/* Floating iOS Liquid Glass Control Dock */}
         <div className="absolute bottom-3.5 inset-x-3.5 flex items-center justify-between gap-2 z-20">
-          {/* Quick Reaction Bar */}
-          <div className="hidden sm:flex items-center gap-1 px-2 py-1.5 rounded-2xl bg-black/55 backdrop-blur-xl border border-white/10">
-            {REACTION_ITEMS.map((item) => (
-              <button
-                key={item.label}
-                type="button"
-                disabled={status !== 'connected'}
-                onClick={() => onTriggerReaction(item.e)}
-                title={item.label}
-                className="p-1.5 rounded-xl hover:bg-white/10 disabled:opacity-40 transition-transform active:scale-125 text-base leading-none"
-              >
-                {item.e}
-              </button>
-            ))}
+          {/* Quick Reaction Pill */}
+          <div className="hidden sm:flex items-center gap-1 px-2 py-1.5 rounded-full liquid-glass-dark">
+            {REACTION_ITEMS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  disabled={status !== 'connected'}
+                  onClick={() => onTriggerReaction(item.key)}
+                  title={item.label}
+                  aria-label={item.label}
+                  className="p-2 rounded-full hover:bg-white/[0.12] disabled:opacity-35 transition-transform active:scale-125"
+                >
+                  <Icon className={`w-4 h-4 ${item.color}`} />
+                </button>
+              );
+            })}
           </div>
 
-          {/* Center Media & Skip Controls */}
-          <div className="flex items-center gap-2 mx-auto sm:mx-0 px-2.5 py-2 rounded-2xl bg-black/65 backdrop-blur-xl border border-white/10 shadow-xl">
+          {/* Center Media & Skip Pill Dock */}
+          <div className="flex items-center gap-1.5 sm:gap-2 mx-auto sm:mx-0 px-2.5 py-1.5 rounded-full liquid-glass-dark">
             <button
               type="button"
               onClick={onToggleMic}
               aria-label={micEnabled ? 'Mute microphone' : 'Unmute microphone'}
-              className={`p-2.5 rounded-xl transition-colors ${
+              title={micEnabled ? 'Mute microphone' : 'Unmute microphone'}
+              className={`p-2.5 rounded-full transition-colors ${
                 micEnabled
-                  ? 'bg-white/10 hover:bg-white/20 text-white'
-                  : 'bg-rose-500 text-white hover:bg-rose-600'
+                  ? 'bg-white/[0.1] hover:bg-white/[0.2] text-white'
+                  : 'bg-[#FF453A] text-white hover:bg-[#ff5a50]'
               }`}
             >
               {micEnabled ? <Mic className="w-4 h-4" /> : <MicOff className="w-4 h-4" />}
@@ -274,10 +333,11 @@ export function VideoStage({
               type="button"
               onClick={cameraActive ? onToggleCam : onEnableCamera}
               aria-label={camEnabled ? 'Disable camera' : 'Enable camera'}
-              className={`p-2.5 rounded-xl transition-colors ${
+              title={camEnabled && cameraActive ? 'Turn off camera' : 'Turn on camera'}
+              className={`p-2.5 rounded-full transition-colors ${
                 camEnabled && cameraActive
-                  ? 'bg-white/10 hover:bg-white/20 text-white'
-                  : 'bg-white/10 hover:bg-white/20 text-zinc-400'
+                  ? 'bg-white/[0.1] hover:bg-white/[0.2] text-white'
+                  : 'bg-white/[0.06] hover:bg-white/[0.16] text-zinc-300'
               }`}
             >
               {camEnabled && cameraActive ? (
@@ -289,13 +349,30 @@ export function VideoStage({
 
             <button
               type="button"
+              onClick={onSwitchCamera}
+              disabled={switchingCamera}
+              aria-label="Switch front or back camera"
+              title={
+                facingMode === 'user' ? 'Switch to Back Camera' : 'Switch to Front Camera'
+              }
+              className={`p-2.5 rounded-full transition-colors disabled:opacity-50 ${
+                facingMode === 'environment'
+                  ? 'bg-[#0A84FF]/30 text-[#64D2FF] border border-[#0A84FF]/50'
+                  : 'bg-white/[0.1] hover:bg-white/[0.2] text-white'
+              }`}
+            >
+              <SwitchCamera className="w-4 h-4" />
+            </button>
+
+            <button
+              type="button"
               onClick={onToggleBlur}
               aria-label="Toggle privacy blur"
               title="Toggle Privacy Blur Shield"
-              className={`p-2.5 rounded-xl transition-colors ${
+              className={`p-2.5 rounded-full transition-colors ${
                 partnerBlurred
-                  ? 'bg-amber-500/25 text-amber-300 border border-amber-500/40'
-                  : 'bg-white/10 hover:bg-white/20 text-white'
+                  ? 'bg-[#FFD60A]/25 text-[#FFD60A] border border-[#FFD60A]/40'
+                  : 'bg-white/[0.1] hover:bg-white/[0.2] text-white'
               }`}
             >
               {partnerBlurred ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
@@ -304,10 +381,10 @@ export function VideoStage({
             <button
               type="button"
               onClick={onSkip}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all ${
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-full text-sm font-semibold transition-all ${
                 skipConfirming
-                  ? 'bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-600/30'
-                  : 'bg-gradient-to-r from-violet-600 to-cyan-500 hover:brightness-110 text-white shadow-lg shadow-violet-600/25'
+                  ? 'bg-[#FF453A] hover:bg-[#ff5a50] text-white'
+                  : 'bg-[#0A84FF] hover:bg-[#1a8eff] text-white shadow-[0_6px_20px_rgba(10,132,255,0.35)]'
               }`}
             >
               <SkipForward className="w-4 h-4" />
@@ -315,7 +392,7 @@ export function VideoStage({
                 {status === 'searching'
                   ? 'Cancel'
                   : skipConfirming
-                    ? 'Really? (Esc)'
+                    ? 'Confirm'
                     : 'Next'}
               </span>
             </button>
@@ -325,7 +402,7 @@ export function VideoStage({
               onClick={onLeave}
               aria-label="Leave chat"
               title="Back to Lobby"
-              className="p-2.5 rounded-xl bg-white/10 hover:bg-rose-500/25 text-zinc-300 hover:text-rose-200 transition-colors"
+              className="p-2.5 rounded-full bg-white/[0.1] hover:bg-[#FF453A]/25 text-zinc-200 hover:text-[#FF453A] transition-colors"
             >
               <LogOut className="w-4 h-4" />
             </button>
