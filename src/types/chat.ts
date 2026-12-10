@@ -1,5 +1,5 @@
 export type ChatMode = 'video' | 'text';
-export type ConnectionStatus = 'lobby' | 'searching' | 'connected';
+export type ConnectionStatus = 'lobby' | 'searching' | 'connected' | 'disconnected';
 
 export interface ChatMessage {
   id: string;

@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Flag, Globe, LogOut, Radio, Send, SkipForward } from 'lucide-react';
+import { Flag, Lock, LogOut, Radio, Send, SkipForward } from 'lucide-react';
 import { ICEBREAKERS } from '../constants/chat';
 import type { ChatMessage, ChatMode, ConnectionStatus, PartnerSession } from '../types/chat';
-import { formatDuration } from '../utils/format';
 
 interface ChatPanelProps {
   chatMode: ChatMode;
@@ -12,6 +11,8 @@ interface ChatPanelProps {
   messages: ChatMessage[];
   partnerTyping: boolean;
   skipConfirming: boolean;
+  e2eeActive: boolean;
+  e2eeFingerprint: string | null;
   onTyping: () => void;
   onSendMessage: (text: string) => void;
   onSkip: () => void;
@@ -22,11 +23,11 @@ interface ChatPanelProps {
 export function ChatPanel({
   chatMode,
   status,
-  partner,
-  sessionSeconds,
   messages,
   partnerTyping,
   skipConfirming,
+  e2eeActive,
+  e2eeFingerprint,
   onTyping,
   onSendMessage,
   onSkip,
@@ -77,67 +78,39 @@ export function ChatPanel({
       } flex flex-col rounded-none lg:rounded-[28px] liquid-glass overflow-hidden h-full lg:h-[calc(100dvh-7rem)] lg:min-h-[520px]`}
     >
       {/* Chat Header */}
-      <div className="px-4 py-3.5 border-b border-white/[0.1] flex items-center justify-between gap-2 bg-black/20 shrink-0">
+      <div className="px-4 py-3 border-b border-white/[0.1] flex items-center justify-between gap-2 bg-black/20 shrink-0">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <span
-              className={`w-2 h-2 rounded-full ${
+              className={`w-2 h-2 rounded-full shrink-0 ${
                 status === 'connected' ? 'bg-[#30D158]' : 'bg-[#FFD60A] animate-pulse'
               }`}
             />
-            <h3 className="text-sm font-semibold text-white truncate">
-              {status === 'searching' ? 'Matching...' : 'Messages'}
-            </h3>
-            {chatMode === 'text' && status === 'connected' && (
-              <span className="text-xs font-mono text-zinc-400">
-                {formatDuration(sessionSeconds)}
+            <h3 className="text-sm font-semibold text-white truncate">VibeMingle</h3>
+            {e2eeActive && (
+              <span
+                title={`End-to-End Encrypted (AES-256-GCM) • Safety Code: ${e2eeFingerprint ?? ''}`}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#30D158]/15 border border-[#30D158]/30 text-[10px] font-medium text-[#30D158] shrink-0"
+              >
+                <Lock className="w-2.5 h-2.5" />
+                <span>E2EE{e2eeFingerprint ? ` · ${e2eeFingerprint}` : ''}</span>
               </span>
             )}
           </div>
-          {partner && (
-            <p className="text-[11px] text-zinc-400 truncate mt-0.5 flex items-center gap-1.5">
-              <Globe className="w-3 h-3 text-[#0A84FF] shrink-0" />
-              <span className="truncate">
-                {partner.country}
-                {partner.sharedInterests.length > 0
-                  ? ` • ${partner.sharedInterests.join(', ')}`
-                  : ''}
-              </span>
-            </p>
-          )}
+          <p className="text-[11px] text-zinc-300 truncate mt-0.5">
+            {status === 'connected' ? 'Connected to someone' : 'Matching...'}
+          </p>
         </div>
 
-        {chatMode === 'text' && (
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={onSkip}
-              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
-                skipConfirming
-                  ? 'bg-[#FF453A] text-white'
-                  : 'bg-[#0A84FF] hover:bg-[#1a8eff] text-white'
-              }`}
-            >
-              <SkipForward className="w-3.5 h-3.5" />
-              <span>{skipConfirming ? 'Confirm' : 'Next'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={onOpenReport}
-              aria-label="Report user"
-              className="p-2 rounded-full bg-white/[0.08] hover:bg-[#FF453A]/20 text-zinc-300 hover:text-[#FF453A] transition-colors"
-            >
-              <Flag className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={onLeave}
-              aria-label="Back to lobby"
-              className="p-2 rounded-full bg-white/[0.08] hover:bg-white/[0.16] text-zinc-300 hover:text-white transition-colors"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-            </button>
-          </div>
+        {chatMode === 'text' && status === 'connected' && (
+          <button
+            type="button"
+            onClick={onOpenReport}
+            aria-label="Report user"
+            className="p-2 rounded-full bg-white/[0.08] hover:bg-[#FF453A]/20 text-zinc-300 hover:text-[#FF453A] transition-colors shrink-0"
+          >
+            <Flag className="w-3.5 h-3.5" />
+          </button>
         )}
       </div>
 
@@ -206,29 +179,55 @@ export function ChatPanel({
         </div>
       )}
 
-      {/* Clean iMessage-style Input Bar */}
-      <form
-        onSubmit={handleSubmit}
-        className="p-3 border-t border-white/[0.1] bg-black/20 flex items-center gap-2 shrink-0"
-      >
-        <input
-          type="text"
-          disabled={status !== 'connected'}
-          value={messageInput}
-          onChange={(e) => handleChange(e.target.value)}
-          placeholder={status === 'connected' ? 'iMessage-style chat...' : 'Waiting for match...'}
-          autoComplete="off"
-          className="flex-1 bg-white/[0.07] border border-white/[0.14] focus:border-[#0A84FF] rounded-full px-4 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:outline-none disabled:opacity-50 transition-colors"
-        />
-        <button
-          type="submit"
-          disabled={status !== 'connected' || !messageInput.trim()}
-          aria-label="Send message"
-          className="p-2.5 rounded-full bg-[#0A84FF] hover:bg-[#1a8eff] disabled:opacity-40 text-white transition-colors shrink-0"
-        >
-          <Send className="w-4 h-4" />
-        </button>
-      </form>
+      {/* Clean iMessage-style Input Bar + Bottom Stop/Next Controls */}
+      <div className="p-3 pb-[max(1rem,env(safe-area-inset-bottom))] lg:pb-3 border-t border-white/[0.1] bg-black/20 flex flex-col gap-2.5 shrink-0">
+        <form onSubmit={handleSubmit} className="flex items-center gap-2">
+          <input
+            type="text"
+            disabled={status !== 'connected'}
+            value={messageInput}
+            onChange={(e) => handleChange(e.target.value)}
+            placeholder={status === 'connected' ? 'Type a message...' : 'Waiting for match...'}
+            autoComplete="off"
+            className="flex-1 bg-white/[0.07] border border-white/[0.14] focus:border-[#0A84FF] rounded-full px-4 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:outline-none disabled:opacity-50 transition-colors"
+          />
+          <button
+            type="submit"
+            disabled={status !== 'connected' || !messageInput.trim()}
+            aria-label="Send message"
+            className="p-2.5 rounded-full bg-[#0A84FF] hover:bg-[#1a8eff] disabled:opacity-40 text-white transition-colors shrink-0"
+          >
+            <Send className="w-4 h-4" />
+          </button>
+        </form>
+
+        {chatMode === 'text' && (
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={onLeave}
+              className="flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-full bg-white/[0.08] hover:bg-[#FF453A]/20 text-xs font-semibold text-zinc-200 hover:text-[#FF453A] transition-colors"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Stop</span>
+            </button>
+            <button
+              type="button"
+              onClick={onSkip}
+              className={`flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-full text-xs font-semibold transition-all ${
+                skipConfirming
+                  ? 'bg-[#FF453A] hover:bg-[#ff5a50] text-white'
+                  : 'bg-[#0A84FF] hover:bg-[#1a8eff] text-white shadow-[0_6px_20px_rgba(10,132,255,0.3)]'
+              }`}
+            >
+              <SkipForward className="w-3.5 h-3.5" />
+              <span>
+                {status === 'searching' ? 'Cancel' : skipConfirming ? 'Confirm Next' : 'Next'}
+              </span>
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

@@ -16,7 +16,7 @@ import { useWebRTCChat } from './hooks/useWebRTCChat';
 import { Header } from './components/Header';
 import { LobbyView } from './components/LobbyView';
 import { VideoStage } from './components/VideoStage';
-import { ChatPanel } from './components/ChatPanel';
+import { UmingleChatBox } from './components/UmingleChatBox';
 import { Toast } from './components/Toast';
 import { SettingsModal } from './components/modals/SettingsModal';
 import { SafetyModal } from './components/modals/SafetyModal';
@@ -44,7 +44,6 @@ export default function App() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [skipConfirming, setSkipConfirming] = useState(false);
   const [partnerTyping, setPartnerTyping] = useState(false);
-  const [sessionSeconds, setSessionSeconds] = useState(0);
   const [reactions, setReactions] = useState<FloatingReaction[]>([]);
 
   // Modals & notifications
@@ -160,8 +159,8 @@ export default function App() {
 
         const matchSummary =
           session.sharedInterests.length > 0
-            ? `Matched on: ${session.sharedInterests.join(', ')}`
-            : 'Connected to a live stranger';
+            ? `Connected to someone (${session.sharedInterests.join(', ')})`
+            : 'Connected to someone';
 
         setMessages([
           {
@@ -176,13 +175,15 @@ export default function App() {
     ),
     onPartnerLeft: useCallback(() => {
       setPartnerTyping(false);
+      setSkipConfirming(false);
+      setStatus('disconnected');
       showToast('Stranger disconnected');
       setMessages((prev) => [
         ...prev,
         {
           id: `sys-${Date.now()}`,
           sender: 'system',
-          text: 'Stranger disconnected. Click Next to find someone new.',
+          text: 'Stranger has disconnected. Click Start to find someone new.',
           timestamp: formatTime()
         }
       ]);
@@ -193,18 +194,6 @@ export default function App() {
   });
 
   replaceVideoTrackRef.current = webrtc.replaceVideoTrack;
-
-  // Session duration timer
-  useEffect(() => {
-    if (status !== 'connected') {
-      setSessionSeconds(0);
-      return;
-    }
-    const interval = window.setInterval(() => {
-      setSessionSeconds((s) => s + 1);
-    }, 1000);
-    return () => window.clearInterval(interval);
-  }, [status]);
 
   // Interest tags helpers
   const addInterest = useCallback(
@@ -294,12 +283,25 @@ export default function App() {
     ]
   );
 
-  // Skip / Next flow (classic 2-step Esc confirm or instant skip)
+  // Skip / Cancel / Start flow
   const handleSkip = useCallback(() => {
     if (status === 'searching') {
       if (searchTimerRef.current) window.clearTimeout(searchTimerRef.current);
       webrtc.cancelSearch();
-      setStatus('lobby');
+      setStatus('disconnected');
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `sys-${Date.now()}`,
+          sender: 'system',
+          text: 'Search cancelled. Click Start to find someone new.',
+          timestamp: formatTime()
+        }
+      ]);
+      return;
+    }
+    if (status === 'disconnected') {
+      startMatch();
       return;
     }
     if (status !== 'connected') return;
@@ -318,12 +320,34 @@ export default function App() {
     }
   }, [status, settings.instantSkip, settings.soundEnabled, skipConfirming, startMatch, webrtc]);
 
+  // Immediate disconnect while staying on the chat screen
+  const stopChat = useCallback(() => {
+    if (searchTimerRef.current) window.clearTimeout(searchTimerRef.current);
+    if (skipResetTimerRef.current) window.clearTimeout(skipResetTimerRef.current);
+    webrtc.leaveRoom();
+    setStatus('disconnected');
+    setPartner(null);
+    setSkipConfirming(false);
+    setPartnerTyping(false);
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: `sys-${Date.now()}`,
+        sender: 'system',
+        text: 'You have disconnected. Click Start to chat again.',
+        timestamp: formatTime()
+      }
+    ]);
+  }, [webrtc]);
+
   const leaveToLobby = useCallback(() => {
     if (searchTimerRef.current) window.clearTimeout(searchTimerRef.current);
+    if (skipResetTimerRef.current) window.clearTimeout(skipResetTimerRef.current);
     webrtc.leaveRoom();
     setStatus('lobby');
     setPartner(null);
     setSkipConfirming(false);
+    setPartnerTyping(false);
   }, [webrtc]);
 
   // Keyboard shortcut: Esc to skip or close modals
@@ -407,26 +431,20 @@ export default function App() {
     COUNTRIES.find((c) => c.code === selectedCountry) || COUNTRIES[0];
 
   return (
-    <div className="min-h-screen bg-[#0b0d12] text-[#f5f5f7] antialiased selection:bg-[#0A84FF]/30 selection:text-white relative overflow-x-hidden flex flex-col">
-      {/* Subtle iOS-style Ambient Mesh Backdrop (no neon gradients) */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden z-0">
-        <div className="absolute -top-48 left-1/4 w-[34rem] h-[34rem] rounded-full bg-sky-200/[0.06] blur-[140px]" />
-        <div className="absolute top-1/3 -right-32 w-[30rem] h-[30rem] rounded-full bg-slate-300/[0.05] blur-[150px]" />
-        <div className="absolute -bottom-48 -left-24 w-[32rem] h-[32rem] rounded-full bg-blue-400/[0.06] blur-[150px]" />
-      </div>
+    <div
+      className={`${
+        status === 'lobby' ? 'min-h-[100dvh]' : 'h-[100dvh] overflow-hidden'
+      } bg-[#040406] text-zinc-100 antialiased selection:bg-[#7C4DFF]/30 selection:text-white flex flex-col`}
+    >
+      <Header
+        socketConnected={webrtc.socketConnected}
+        onlineCount={webrtc.onlineCount}
+        onLogoClick={leaveToLobby}
+        onOpenSafety={() => setShowSafety(true)}
+        onOpenSettings={() => setShowSettings(true)}
+      />
 
-      <div className={status !== 'lobby' ? 'hidden lg:block' : ''}>
-        <Header
-          cameraActive={media.cameraActive}
-          socketConnected={webrtc.socketConnected}
-          onlineCount={webrtc.onlineCount}
-          onLogoClick={leaveToLobby}
-          onOpenSafety={() => setShowSafety(true)}
-          onOpenSettings={() => setShowSettings(true)}
-        />
-      </div>
-
-      <main className="relative z-10 flex-1 flex flex-col">
+      <main className="w-full max-w-6xl mx-auto px-3 sm:px-5 pb-3 flex-1 flex flex-col min-h-0">
         {status === 'lobby' ? (
           <LobbyView
             chatMode={chatMode}
@@ -457,60 +475,59 @@ export default function App() {
             onToggleCam={media.toggleCam}
           />
         ) : (
-          <div className="max-w-7xl w-full mx-auto p-0 lg:px-6 lg:py-4 flex-1 flex flex-col min-h-0 h-[100dvh] lg:h-auto">
-            <div
-              className={`flex-1 min-h-0 ${
-                chatMode === 'video'
-                  ? 'flex flex-col lg:grid lg:grid-cols-12 gap-1.5 lg:gap-4'
-                  : 'flex flex-col max-w-3xl w-full mx-auto'
-              }`}
-            >
-              {chatMode === 'video' && (
-                <VideoStage
-                  status={status}
-                  partner={partner}
-                  interests={interests}
-                  currentCountry={currentCountryObj}
-                  sessionSeconds={sessionSeconds}
-                  partnerBlurred={partnerBlurred}
-                  onToggleBlur={() => setPartnerBlurred((b) => !b)}
-                  onRevealBlur={() => setPartnerBlurred(false)}
-                  reactions={reactions}
-                  onTriggerReaction={triggerReaction}
-                  cameraActive={media.cameraActive}
-                  camEnabled={media.camEnabled}
-                  micEnabled={media.micEnabled}
-                  mirrorVideo={settings.mirrorVideo}
-                  facingMode={media.facingMode}
-                  switchingCamera={media.switchingCamera}
-                  remoteStream={webrtc.remoteStream}
-                  pipVideoRef={media.pipVideoRef}
-                  onToggleMic={media.toggleMic}
-                  onToggleCam={media.toggleCam}
-                  onEnableCamera={media.enableCamera}
-                  onSwitchCamera={media.switchCamera}
-                  skipConfirming={skipConfirming}
-                  onSkip={handleSkip}
-                  onLeave={leaveToLobby}
-                  onOpenReport={() => setShowReport(true)}
-                />
-              )}
-
-              <ChatPanel
-                chatMode={chatMode}
+          <div
+            className={`flex-1 min-h-0 ${
+              chatMode === 'video'
+                ? 'flex flex-col lg:grid lg:grid-cols-12 gap-2.5 sm:gap-4'
+                : 'flex flex-col w-full'
+            }`}
+          >
+            {chatMode === 'video' && (
+              <VideoStage
                 status={status}
                 partner={partner}
-                sessionSeconds={sessionSeconds}
-                messages={messages}
-                partnerTyping={partnerTyping}
+                interests={interests}
+                currentCountry={currentCountryObj}
+                partnerBlurred={partnerBlurred}
+                onToggleBlur={() => setPartnerBlurred((b) => !b)}
+                onRevealBlur={() => setPartnerBlurred(false)}
+                reactions={reactions}
+                onTriggerReaction={triggerReaction}
+                cameraActive={media.cameraActive}
+                camEnabled={media.camEnabled}
+                micEnabled={media.micEnabled}
+                mirrorVideo={settings.mirrorVideo}
+                facingMode={media.facingMode}
+                switchingCamera={media.switchingCamera}
+                remoteStream={webrtc.remoteStream}
+                pipVideoRef={media.pipVideoRef}
+                onToggleMic={media.toggleMic}
+                onToggleCam={media.toggleCam}
+                onEnableCamera={media.enableCamera}
+                onSwitchCamera={media.switchCamera}
                 skipConfirming={skipConfirming}
-                onTyping={handleTyping}
-                onSendMessage={sendMessage}
                 onSkip={handleSkip}
+                onLeave={stopChat}
                 onOpenReport={() => setShowReport(true)}
-                onLeave={leaveToLobby}
               />
-            </div>
+            )}
+
+            <UmingleChatBox
+              chatMode={chatMode}
+              status={status}
+              selectedCountry={selectedCountry}
+              messages={messages}
+              partnerTyping={partnerTyping}
+              skipConfirming={skipConfirming}
+              e2eeActive={webrtc.e2eeActive}
+              e2eeFingerprint={webrtc.e2eeFingerprint}
+              onCountryChange={setSelectedCountry}
+              onStartOrNext={handleSkip}
+              onStop={stopChat}
+              onTyping={handleTyping}
+              onSendMessage={sendMessage}
+              onOpenReport={() => setShowReport(true)}
+            />
           </div>
         )}
       </main>

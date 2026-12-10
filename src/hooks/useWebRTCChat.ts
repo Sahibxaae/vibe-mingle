@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState, useCallback, type RefObject } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import type { ChatMode, CountryOption, PartnerSession } from '../types/chat';
+import {
+  decryptText,
+  deriveSharedSessionKey,
+  encryptText,
+  generateEphemeralKeyPair,
+  isE2EESupported,
+  type EncryptedPayload
+} from '../utils/crypto';
 
 const SIGNALING_URL =
   import.meta.env.VITE_SIGNALING_URL ||
@@ -42,10 +50,18 @@ export function useWebRTCChat({
   const [socketConnected, setSocketConnected] = useState(false);
   const [onlineCount, setOnlineCount] = useState(1);
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
+  const [e2eeActive, setE2eeActive] = useState(false);
+  const [e2eeFingerprint, setE2eeFingerprint] = useState<string | null>(null);
 
   const socketRef = useRef<Socket | null>(null);
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const pendingCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
+
+  // Ephemeral E2EE refs (wiped on every skip/leave/disconnect)
+  const keyPairRef = useRef<CryptoKeyPair | null>(null);
+  const localPublicKeyJwkRef = useRef<JsonWebKey | null>(null);
+  const pendingPeerKeyRef = useRef<JsonWebKey | null>(null);
+  const sharedKeyRef = useRef<CryptoKey | null>(null);
 
   const callbacksRef = useRef({
     onMatched,
@@ -71,6 +87,14 @@ export function useWebRTCChat({
     }
     pendingCandidatesRef.current = [];
     setRemoteStream(null);
+
+    // Wipe ephemeral E2EE keys
+    keyPairRef.current = null;
+    localPublicKeyJwkRef.current = null;
+    pendingPeerKeyRef.current = null;
+    sharedKeyRef.current = null;
+    setE2eeActive(false);
+    setE2eeFingerprint(null);
   }, []);
 
   const createPeerConnection = useCallback(
@@ -158,6 +182,31 @@ export function useWebRTCChat({
       };
       callbacksRef.current.onMatched(session);
 
+      // Start ephemeral ECDH key exchange for E2EE text chat
+      if (isE2EESupported()) {
+        try {
+          const { keyPair, publicKeyJwk } = await generateEphemeralKeyPair();
+          keyPairRef.current = keyPair;
+          localPublicKeyJwkRef.current = publicKeyJwk;
+          socket.emit('e2ee-public-key', publicKeyJwk);
+
+          if (pendingPeerKeyRef.current) {
+            const peerKey = pendingPeerKeyRef.current;
+            pendingPeerKeyRef.current = null;
+            const { sharedKey, fingerprint } = await deriveSharedSessionKey(
+              keyPair.privateKey,
+              peerKey,
+              publicKeyJwk
+            );
+            sharedKeyRef.current = sharedKey;
+            setE2eeFingerprint(fingerprint);
+            setE2eeActive(true);
+          }
+        } catch {
+          // Fallback cleanly if Web Crypto is unavailable
+        }
+      }
+
       if (data.mode === 'video') {
         const pc = createPeerConnection(data.mode);
         if (data.initiator) {
@@ -209,13 +258,42 @@ export function useWebRTCChat({
       }
     });
 
+    socket.on('e2ee-public-key', async (peerKeyJwk: JsonWebKey) => {
+      if (!isE2EESupported()) return;
+      if (!keyPairRef.current || !localPublicKeyJwkRef.current) {
+        pendingPeerKeyRef.current = peerKeyJwk;
+        return;
+      }
+      try {
+        const { sharedKey, fingerprint } = await deriveSharedSessionKey(
+          keyPairRef.current.privateKey,
+          peerKeyJwk,
+          localPublicKeyJwkRef.current
+        );
+        sharedKeyRef.current = sharedKey;
+        setE2eeFingerprint(fingerprint);
+        setE2eeActive(true);
+      } catch {
+        // Ignore invalid key payload
+      }
+    });
+
     socket.on('partner-left', () => {
       closePeerConnection();
       callbacksRef.current.onPartnerLeft();
     });
 
-    socket.on('chat-message', (text: string) => {
-      callbacksRef.current.onMessage(text);
+    socket.on('chat-message', async (payload: EncryptedPayload | string) => {
+      if (typeof payload === 'string') {
+        callbacksRef.current.onMessage(payload);
+        return;
+      }
+      if (payload && typeof payload === 'object' && sharedKeyRef.current) {
+        const decrypted = await decryptText(sharedKeyRef.current, payload);
+        if (decrypted !== null) {
+          callbacksRef.current.onMessage(decrypted);
+        }
+      }
     });
 
     socket.on('typing', () => {
@@ -257,7 +335,16 @@ export function useWebRTCChat({
     socketRef.current?.emit('leave-room');
   }, [closePeerConnection]);
 
-  const sendMessage = useCallback((text: string) => {
+  const sendMessage = useCallback(async (text: string) => {
+    if (sharedKeyRef.current) {
+      try {
+        const encrypted = await encryptText(sharedKeyRef.current, text);
+        socketRef.current?.emit('chat-message', encrypted);
+        return;
+      } catch {
+        // Fall through if encryption fails
+      }
+    }
     socketRef.current?.emit('chat-message', text);
   }, []);
 
@@ -286,6 +373,8 @@ export function useWebRTCChat({
     socketConnected,
     onlineCount,
     remoteStream,
+    e2eeActive,
+    e2eeFingerprint,
     findMatch,
     cancelSearch,
     leaveRoom,

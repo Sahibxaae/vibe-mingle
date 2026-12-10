@@ -1,7 +1,6 @@
-import { Settings, Shield, Video } from 'lucide-react';
+import { MessageSquare, Settings, Shield } from 'lucide-react';
 
 interface HeaderProps {
-  cameraActive: boolean;
   socketConnected: boolean;
   onlineCount: number;
   onLogoClick: () => void;
@@ -10,7 +9,6 @@ interface HeaderProps {
 }
 
 export function Header({
-  cameraActive,
   socketConnected,
   onlineCount,
   onLogoClick,
@@ -18,57 +16,51 @@ export function Header({
   onOpenSettings
 }: HeaderProps) {
   return (
-    <header className="relative z-20 px-3 sm:px-6 pt-3">
-      <div className="max-w-7xl mx-auto px-4 sm:px-5 h-14 rounded-full liquid-glass flex items-center justify-between gap-3">
+    <header className="w-full max-w-6xl mx-auto px-3 sm:px-5 pt-2.5 pb-2 flex items-center justify-between gap-3 shrink-0">
+      <button
+        type="button"
+        onClick={onLogoClick}
+        className="flex items-center gap-2.5 group focus:outline-none"
+      >
+        <div className="w-9 h-9 rounded-xl bg-[#7C4DFF] flex items-center justify-center shadow-lg shadow-[#7C4DFF]/25 group-hover:scale-105 transition-transform">
+          <MessageSquare className="w-5 h-5 text-white fill-white/15" />
+        </div>
+        <span className="font-bold text-xl sm:text-2xl tracking-tight text-white">
+          vibemingle
+        </span>
+      </button>
+
+      <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.04] border border-white/[0.1] text-xs font-medium text-zinc-200">
+          <span
+            className={`w-2 h-2 rounded-full ${
+              socketConnected ? 'bg-[#22C55E]' : 'bg-amber-400'
+            }`}
+          />
+          <span className="tabular-nums">
+            {socketConnected ? `${onlineCount} online` : 'preview'}
+          </span>
+        </div>
+
         <button
           type="button"
-          onClick={onLogoClick}
-          className="flex items-center gap-2.5 group focus:outline-none"
+          onClick={onOpenSafety}
+          aria-label="Safety rules"
+          title="Safety & Rules"
+          className="p-2 rounded-full bg-white/[0.04] hover:bg-white/[0.1] border border-white/[0.1] text-zinc-300 hover:text-white transition-colors"
         >
-          <div className="w-8 h-8 rounded-full bg-white/95 text-[#0b0d12] flex items-center justify-center shadow-md group-hover:scale-105 transition-transform">
-            <Video className="w-4 h-4 fill-current" />
-          </div>
-          <div className="text-left flex items-center gap-2">
-            <span className="font-semibold text-[16px] tracking-tight text-white">
-              VibeMingle
-            </span>
-          </div>
+          <Shield className="w-4 h-4 text-[#22C55E]" />
         </button>
 
-        <div className="flex items-center gap-2">
-          <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/[0.06] border border-white/[0.12] text-xs text-zinc-200">
-            <span
-              className={`w-2 h-2 rounded-full ${
-                socketConnected ? 'bg-[#30D158]' : 'bg-[#FFD60A]'
-              }`}
-            />
-            <span>
-              {socketConnected
-                ? `${onlineCount} Online`
-                : cameraActive
-                  ? 'Camera Ready'
-                  : 'Preview Mode'}
-            </span>
-          </div>
-
-          <button
-            type="button"
-            onClick={onOpenSafety}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.08] hover:bg-white/[0.15] border border-white/[0.12] text-xs sm:text-sm font-medium text-zinc-100 transition-colors"
-          >
-            <Shield className="w-3.5 h-3.5 text-[#30D158]" />
-            <span className="hidden sm:inline">Safety</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenSettings}
-            aria-label="Open Settings"
-            className="p-2 rounded-full bg-white/[0.08] hover:bg-white/[0.15] border border-white/[0.12] text-zinc-100 transition-colors"
-          >
-            <Settings className="w-4 h-4" />
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onOpenSettings}
+          aria-label="Settings"
+          title="Preferences"
+          className="p-2 rounded-full bg-white/[0.04] hover:bg-white/[0.1] border border-white/[0.1] text-zinc-300 hover:text-white transition-colors"
+        >
+          <Settings className="w-4 h-4" />
+        </button>
       </div>
     </header>
   );

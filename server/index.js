@@ -199,11 +199,36 @@ io.on('connection', (socket) => {
     }
   });
 
-  // Real-time chat & reactions relay
-  socket.on('chat-message', (text) => {
+  // E2EE public key relay
+  socket.on('e2ee-public-key', (publicKeyJwk) => {
     const session = activeRooms.get(socket.id);
-    if (session && typeof text === 'string' && text.trim()) {
-      io.to(session.partnerId).emit('chat-message', text.trim().slice(0, 1000));
+    if (session && publicKeyJwk && typeof publicKeyJwk === 'object') {
+      io.to(session.partnerId).emit('e2ee-public-key', publicKeyJwk);
+    }
+  });
+
+  // Real-time chat & reactions relay (supports E2EE { iv, ciphertext } objects)
+  socket.on('chat-message', (payload) => {
+    const session = activeRooms.get(socket.id);
+    if (!session) return;
+
+    if (
+      payload &&
+      typeof payload === 'object' &&
+      typeof payload.iv === 'string' &&
+      typeof payload.ciphertext === 'string' &&
+      payload.iv.length <= 64 &&
+      payload.ciphertext.length <= 4096
+    ) {
+      io.to(session.partnerId).emit('chat-message', {
+        iv: payload.iv,
+        ciphertext: payload.ciphertext
+      });
+      return;
+    }
+
+    if (typeof payload === 'string' && payload.trim()) {
+      io.to(session.partnerId).emit('chat-message', payload.trim().slice(0, 1000));
     }
   });
 

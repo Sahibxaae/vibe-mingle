@@ -4,7 +4,6 @@ import {
   EyeOff,
   Flag,
   Flame,
-  Globe,
   Hand,
   Heart,
   Laugh,
@@ -24,14 +23,12 @@ import {
 } from 'lucide-react';
 import type { ConnectionStatus, CountryOption, FloatingReaction, PartnerSession } from '../types/chat';
 import type { CameraFacing } from '../hooks/useMediaStream';
-import { formatDuration } from '../utils/format';
 
 interface VideoStageProps {
   status: ConnectionStatus;
   partner: PartnerSession | null;
   interests: string[];
   currentCountry: CountryOption;
-  sessionSeconds: number;
   partnerBlurred: boolean;
   onToggleBlur: () => void;
   onRevealBlur: () => void;
@@ -75,7 +72,6 @@ export function VideoStage({
   partner,
   interests,
   currentCountry,
-  sessionSeconds,
   partnerBlurred,
   onToggleBlur,
   onRevealBlur,
@@ -114,19 +110,43 @@ export function VideoStage({
     <div
       className={
         isFullscreen
-          ? 'fixed inset-0 z-40 bg-[#0b0d12] flex flex-col'
-          : 'flex-[1.2] min-h-0 lg:flex-none lg:col-span-8 flex flex-col'
+          ? 'fixed inset-0 z-40 bg-[#040406] flex flex-col'
+          : 'flex-[1.1] min-h-0 lg:flex-none lg:col-span-7 flex flex-col'
       }
     >
       <div
         className={`relative flex-1 min-h-0 ${
           isFullscreen
             ? 'h-full rounded-none border-0'
-            : 'h-full lg:h-[calc(100dvh-7rem)] rounded-none lg:rounded-[28px] border-0 lg:border lg:border-white/[0.14]'
-        } bg-zinc-950 overflow-hidden shadow-[0_24px_60px_rgba(0,0,0,0.55)] flex items-center justify-center`}
+            : 'h-full rounded-2xl border border-white/[0.08]'
+        } bg-[#09090D] overflow-hidden flex items-center justify-center`}
       >
         {/* Partner Stage Backdrop */}
-        {status === 'searching' ? (
+        {status === 'lobby' ? (
+          <div className="text-center space-y-3 px-6">
+            <div className="w-16 h-16 mx-auto rounded-2xl bg-[#7C4DFF]/15 border border-[#7C4DFF]/30 flex items-center justify-center">
+              <Video className="w-7 h-7 text-[#9D7BFF]" />
+            </div>
+            <div className="space-y-1">
+              <p className="text-base font-semibold text-white">Camera &amp; Video Ready</p>
+              <p className="text-xs text-zinc-400 max-w-xs mx-auto">
+                {cameraActive
+                  ? 'Your camera is live. Press Start below to match.'
+                  : 'Enable your camera or press Start below to begin.'}
+              </p>
+            </div>
+            {!cameraActive && (
+              <button
+                type="button"
+                onClick={onEnableCamera}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#7C4DFF] hover:bg-[#8B6DFF] text-xs font-semibold text-white transition-colors"
+              >
+                <Video className="w-3.5 h-3.5" />
+                <span>Enable Camera</span>
+              </button>
+            )}
+          </div>
+        ) : status === 'searching' ? (
           <div className="text-center space-y-5 px-6">
             <div className="relative w-24 h-24 mx-auto flex items-center justify-center">
               <span className="absolute inset-0 rounded-full bg-[#0A84FF]/20 animate-ping" />
@@ -229,12 +249,7 @@ export function VideoStage({
           {status === 'connected' && partner ? (
             <div className="pointer-events-auto flex items-center gap-2 px-3 py-1.5 rounded-full liquid-glass-dark text-xs min-w-0">
               <span className="w-2 h-2 rounded-full bg-[#30D158] shrink-0" />
-              <Globe className="w-3.5 h-3.5 text-[#0A84FF] shrink-0" />
-              <span className="font-medium text-white truncate">{partner.country}</span>
-              <span className="text-zinc-500">•</span>
-              <span className="font-mono text-zinc-300 shrink-0">
-                {formatDuration(sessionSeconds)}
-              </span>
+              <span className="font-medium text-white truncate">Connected to someone</span>
             </div>
           ) : (
             <div />
@@ -389,11 +404,13 @@ export function VideoStage({
             >
               <SkipForward className="w-4 h-4" />
               <span>
-                {status === 'searching'
-                  ? 'Cancel'
-                  : skipConfirming
-                    ? 'Confirm'
-                    : 'Next'}
+                {status === 'lobby' || status === 'disconnected'
+                  ? 'Start'
+                  : status === 'searching'
+                    ? 'Cancel'
+                    : skipConfirming
+                      ? 'Really?'
+                      : 'Skip'}
               </span>
             </button>
 
