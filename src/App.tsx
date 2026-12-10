@@ -209,7 +209,29 @@ export default function App() {
     }, [showToast]),
     onMessage: handleIncomingMessage,
     onTyping: handleIncomingTyping,
-    onReaction: spawnReaction
+    onReaction: spawnReaction,
+    onSessionReplaced: useCallback(() => {
+      setPartner(null);
+      setPartnerTyping(false);
+      setSkipConfirming(false);
+      setStatus('disconnected');
+      showToast('Opened in another tab — this tab was disconnected');
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `sys-${Date.now()}`,
+          sender: 'system',
+          text: 'VibeMingle was opened in another tab. This session was closed to prevent duplicate users.',
+          timestamp: formatTime()
+        }
+      ]);
+    }, [showToast]),
+    onRateLimited: useCallback(
+      (msg: string) => {
+        showToast(msg);
+      },
+      [showToast]
+    )
   });
 
   replaceVideoTrackRef.current = webrtc.replaceVideoTrack;
@@ -252,6 +274,10 @@ export default function App() {
       setSkipConfirming(false);
       setPartnerBlurred(settings.autoBlurNewMatch);
       setMessages([]);
+
+      if (window.history.state?.view !== 'chat') {
+        window.history.pushState({ view: 'chat' }, '');
+      }
 
       const countryObj = COUNTRIES.find((c) => c.code === selectedCountry) || COUNTRIES[0];
 
@@ -369,12 +395,34 @@ export default function App() {
   const leaveToLobby = useCallback(() => {
     if (searchTimerRef.current) window.clearTimeout(searchTimerRef.current);
     if (skipResetTimerRef.current) window.clearTimeout(skipResetTimerRef.current);
+    webrtc.cancelSearch();
     webrtc.leaveRoom();
     setStatus('lobby');
     setPartner(null);
     setSkipConfirming(false);
     setPartnerTyping(false);
+    if (window.history.state?.view === 'chat') {
+      window.history.replaceState(null, '');
+    }
   }, [webrtc]);
+
+  // Browser Back button / mobile swipe-back disconnects and returns to home page
+  useEffect(() => {
+    const onPopState = () => {
+      if (status !== 'lobby') {
+        if (searchTimerRef.current) window.clearTimeout(searchTimerRef.current);
+        if (skipResetTimerRef.current) window.clearTimeout(skipResetTimerRef.current);
+        webrtc.cancelSearch();
+        webrtc.leaveRoom();
+        setStatus('lobby');
+        setPartner(null);
+        setSkipConfirming(false);
+        setPartnerTyping(false);
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [status, webrtc]);
 
   // Keyboard shortcut: Esc to skip or close modals
   useEffect(() => {

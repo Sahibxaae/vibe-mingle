@@ -52,6 +52,43 @@ const waitingQueue = [];
 /** @type {Map<string, { roomId: string; partnerId: string }>} */
 const activeRooms = new Map();
 
+/** @type {Map<string, string>} clientId -> socketId */
+const activeClients = new Map();
+
+/** @type {Map<string, Map<string, number[]>>} socketId -> event -> timestamps */
+const rateLimits = new Map();
+
+function getClientIp(socket) {
+  const cfIp = socket.handshake.headers['cf-connecting-ip'];
+  if (typeof cfIp === 'string' && cfIp.trim()) return cfIp.trim();
+  const forwarded = socket.handshake.headers['x-forwarded-for'];
+  if (typeof forwarded === 'string' && forwarded.trim()) {
+    return forwarded.split(',')[0].trim();
+  }
+  return socket.handshake.address || 'unknown';
+}
+
+function isLocalIp(ip) {
+  return ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
+}
+
+function checkRateLimit(socketId, event, maxRequests, windowMs) {
+  const now = Date.now();
+  let socketMap = rateLimits.get(socketId);
+  if (!socketMap) {
+    socketMap = new Map();
+    rateLimits.set(socketId, socketMap);
+  }
+  const timestamps = (socketMap.get(event) || []).filter((t) => now - t < windowMs);
+  if (timestamps.length >= maxRequests) {
+    socketMap.set(event, timestamps);
+    return false;
+  }
+  timestamps.push(now);
+  socketMap.set(event, timestamps);
+  return true;
+}
+
 function broadcastOnlineCount() {
   io.emit('online-count', io.engine.clientsCount);
 }
@@ -97,6 +134,8 @@ function findBestMatchIndex(candidate) {
   for (let i = 0; i < waitingQueue.length; i += 1) {
     const peer = waitingQueue[i];
     if (peer.socketId === candidate.socketId) continue;
+    if (peer.clientId === candidate.clientId) continue;
+    if (!isLocalIp(candidate.ip) && peer.ip === candidate.ip) continue;
     if (peer.mode !== candidate.mode) continue;
     if (!isRegionCompatible(candidate.countryCode, peer.countryCode)) continue;
 
@@ -111,14 +150,40 @@ function findBestMatchIndex(candidate) {
 }
 
 io.on('connection', (socket) => {
+  const rawClientId = socket.handshake.auth?.clientId;
+  const clientId =
+    typeof rawClientId === 'string' && rawClientId.trim()
+      ? rawClientId.trim().slice(0, 64)
+      : socket.id;
+  const clientIp = getClientIp(socket);
+
+  // Enforce 1 active tab/session per browser clientId
+  const existingSocketId = activeClients.get(clientId);
+  if (existingSocketId && existingSocketId !== socket.id) {
+    const oldSocket = io.sockets.sockets.get(existingSocketId);
+    removeFromQueue(existingSocketId);
+    leaveActiveRoom(existingSocketId, true);
+    if (oldSocket) {
+      oldSocket.emit('session-replaced');
+      oldSocket.disconnect(true);
+    }
+  }
+  activeClients.set(clientId, socket.id);
+
   broadcastOnlineCount();
 
   socket.on('find-match', (payload = {}) => {
+    if (!checkRateLimit(socket.id, 'find-match', 10, 20_000)) {
+      socket.emit('rate-limited', 'Too many match requests. Please wait a few seconds.');
+      return;
+    }
     removeFromQueue(socket.id);
     leaveActiveRoom(socket.id, true);
 
     const candidate = {
       socketId: socket.id,
+      clientId,
+      ip: clientIp,
       mode: payload.mode === 'text' ? 'text' : 'video',
       countryCode: typeof payload.countryCode === 'string' ? payload.countryCode : 'GLOBAL',
       countryName: typeof payload.countryName === 'string' ? payload.countryName : 'Global Room',
@@ -213,6 +278,10 @@ io.on('connection', (socket) => {
 
   // Real-time chat & reactions relay (supports E2EE { iv, ciphertext } objects)
   socket.on('chat-message', (payload) => {
+    if (!checkRateLimit(socket.id, 'chat-message', 20, 10_000)) {
+      socket.emit('rate-limited', 'You are sending messages too fast.');
+      return;
+    }
     const session = activeRooms.get(socket.id);
     if (!session) return;
 
@@ -244,6 +313,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('reaction', (emoji) => {
+    if (!checkRateLimit(socket.id, 'reaction', 15, 10_000)) return;
     const session = activeRooms.get(socket.id);
     if (session && typeof emoji === 'string') {
       io.to(session.partnerId).emit('reaction', emoji);
@@ -253,6 +323,10 @@ io.on('connection', (socket) => {
   socket.on('disconnect', () => {
     removeFromQueue(socket.id);
     leaveActiveRoom(socket.id, true);
+    rateLimits.delete(socket.id);
+    if (activeClients.get(clientId) === socket.id) {
+      activeClients.delete(clientId);
+    }
     broadcastOnlineCount();
   });
 });

@@ -37,6 +37,23 @@ interface UseWebRTCChatOptions {
   onMessage: (text: string) => void;
   onTyping: () => void;
   onReaction: (emoji: string) => void;
+  onSessionReplaced?: () => void;
+  onRateLimited?: (message: string) => void;
+}
+
+function getOrCreateClientId(): string {
+  try {
+    const existing = localStorage.getItem('vibemingle_client_id');
+    if (existing) return existing;
+    const generated =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `vm-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    localStorage.setItem('vibemingle_client_id', generated);
+    return generated;
+  } catch {
+    return `vm-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  }
 }
 
 export function useWebRTCChat({
@@ -45,7 +62,9 @@ export function useWebRTCChat({
   onPartnerLeft,
   onMessage,
   onTyping,
-  onReaction
+  onReaction,
+  onSessionReplaced,
+  onRateLimited
 }: UseWebRTCChatOptions) {
   const [socketConnected, setSocketConnected] = useState(false);
   const [onlineCount, setOnlineCount] = useState(1);
@@ -68,14 +87,18 @@ export function useWebRTCChat({
     onPartnerLeft,
     onMessage,
     onTyping,
-    onReaction
+    onReaction,
+    onSessionReplaced,
+    onRateLimited
   });
   callbacksRef.current = {
     onMatched,
     onPartnerLeft,
     onMessage,
     onTyping,
-    onReaction
+    onReaction,
+    onSessionReplaced,
+    onRateLimited
   };
 
   const closePeerConnection = useCallback(() => {
@@ -153,7 +176,9 @@ export function useWebRTCChat({
   }, []);
 
   useEffect(() => {
+    const clientId = getOrCreateClientId();
     const socket = io(SIGNALING_URL, {
+      auth: { clientId },
       transports: ['websocket', 'polling']
     });
     socketRef.current = socket;
@@ -302,6 +327,15 @@ export function useWebRTCChat({
 
     socket.on('reaction', (emoji: string) => {
       callbacksRef.current.onReaction(emoji);
+    });
+
+    socket.on('session-replaced', () => {
+      closePeerConnection();
+      callbacksRef.current.onSessionReplaced?.();
+    });
+
+    socket.on('rate-limited', (msg: string) => {
+      callbacksRef.current.onRateLimited?.(msg);
     });
 
     return () => {
