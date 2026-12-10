@@ -415,14 +415,16 @@ export default function App() {
         <div className="absolute -bottom-48 -left-24 w-[32rem] h-[32rem] rounded-full bg-blue-400/[0.06] blur-[150px]" />
       </div>
 
-      <Header
-        cameraActive={media.cameraActive}
-        socketConnected={webrtc.socketConnected}
-        onlineCount={webrtc.onlineCount}
-        onLogoClick={leaveToLobby}
-        onOpenSafety={() => setShowSafety(true)}
-        onOpenSettings={() => setShowSettings(true)}
-      />
+      <div className={status !== 'lobby' ? 'hidden lg:block' : ''}>
+        <Header
+          cameraActive={media.cameraActive}
+          socketConnected={webrtc.socketConnected}
+          onlineCount={webrtc.onlineCount}
+          onLogoClick={leaveToLobby}
+          onOpenSafety={() => setShowSafety(true)}
+          onOpenSettings={() => setShowSettings(true)}
+        />
+      </div>
 
       <main className="relative z-10 flex-1 flex flex-col">
         {status === 'lobby' ? (
@@ -455,11 +457,11 @@ export default function App() {
             onToggleCam={media.toggleCam}
           />
         ) : (
-          <div className="max-w-7xl w-full mx-auto px-2 sm:px-6 py-2 sm:py-4 flex-1 flex flex-col min-h-0 h-[calc(100dvh-4.5rem)] lg:h-auto">
+          <div className="max-w-7xl w-full mx-auto p-0 lg:px-6 lg:py-4 flex-1 flex flex-col min-h-0 h-[100dvh] lg:h-auto">
             <div
               className={`flex-1 min-h-0 ${
                 chatMode === 'video'
-                  ? 'flex flex-col lg:grid lg:grid-cols-12 gap-2.5 sm:gap-4'
+                  ? 'flex flex-col lg:grid lg:grid-cols-12 gap-1.5 lg:gap-4'
                   : 'flex flex-col max-w-3xl w-full mx-auto'
               }`}
             >

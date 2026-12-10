@@ -73,27 +73,27 @@ export function LobbyView({
   onToggleCam
 }: LobbyViewProps) {
   return (
-    <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-12 flex-1 flex flex-col justify-center">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+    <div className="max-w-6xl w-full mx-auto px-3 sm:px-6 py-3 sm:py-12 flex-1 flex flex-col justify-center">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-8 items-center">
         {/* Left Column: Hero & Matchmaking Card */}
-        <div className="lg:col-span-7 space-y-6">
-          <div className="space-y-3">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full liquid-pill text-xs font-medium text-zinc-200">
+        <div className="lg:col-span-7 space-y-3 sm:space-y-6 order-2 lg:order-1">
+          <div className="space-y-1.5 sm:space-y-3 text-center sm:text-left">
+            <div className="hidden sm:inline-flex items-center gap-2 px-3 py-1 rounded-full liquid-pill text-xs font-medium text-zinc-200">
               <span className="w-1.5 h-1.5 rounded-full bg-[#0A84FF]" />
               <span>Instant 1-on-1 Video &amp; Text</span>
             </div>
-            <h1 className="text-3xl sm:text-5xl font-semibold tracking-tight text-white leading-[1.08]">
+            <h1 className="text-2xl sm:text-5xl font-semibold tracking-tight text-white leading-[1.08]">
               Meet someone new,{' '}
               <span className="text-zinc-400">instantly.</span>
             </h1>
-            <p className="text-zinc-400 text-sm sm:text-base max-w-xl leading-relaxed">
+            <p className="hidden sm:block text-zinc-400 text-sm sm:text-base max-w-xl leading-relaxed">
               Match face-to-face or over text with people who share your interests. Clean, private,
               and built for effortless conversations.
             </p>
           </div>
 
           {/* Matchmaking Liquid Glass Card */}
-          <div className="rounded-[28px] liquid-glass p-5 sm:p-6 space-y-5">
+          <div className="rounded-[24px] sm:rounded-[28px] liquid-glass p-4 sm:p-6 space-y-3.5 sm:space-y-5">
             {/* iOS Segmented Pill Toggle */}
             <div className="grid grid-cols-2 gap-1.5 p-1.5 rounded-full bg-black/35 border border-white/[0.1]">
               <button
@@ -122,8 +122,8 @@ export function LobbyView({
               </button>
             </div>
 
-            {/* Interests Tag Input */}
-            <div className="space-y-2.5">
+            {/* Interests Tag Input (Desktop / Tablet only so mobile stays compact) */}
+            <div className="hidden sm:block space-y-2.5">
               <div className="flex items-center justify-between">
                 <label
                   htmlFor="interest-input"
@@ -266,10 +266,14 @@ export function LobbyView({
           </div>
         </div>
 
-        {/* Right Column: Live Camera Check */}
-        <div className="lg:col-span-5 space-y-4">
-          <div className="rounded-[28px] liquid-glass overflow-hidden">
-            <div className="relative aspect-[4/3] bg-zinc-950/80 flex items-center justify-center overflow-hidden">
+        {/* Right Column: Live Camera Check (hidden on mobile when Text Only is selected) */}
+        <div
+          className={`lg:col-span-5 space-y-4 order-1 lg:order-2 ${
+            chatMode === 'text' ? 'hidden lg:block' : ''
+          }`}
+        >
+          <div className="rounded-[24px] sm:rounded-[28px] liquid-glass overflow-hidden">
+            <div className="relative min-h-[230px] sm:min-h-0 sm:aspect-[4/3] bg-zinc-950/80 flex items-center justify-center overflow-hidden">
               {cameraActive && camEnabled ? (
                 <video
                   ref={lobbyVideoRef}
@@ -281,15 +285,15 @@ export function LobbyView({
                   }`}
                 />
               ) : (
-                <div className="text-center px-6 space-y-3">
-                  <div className="w-16 h-16 mx-auto rounded-2xl liquid-pill flex items-center justify-center">
-                    <Camera className="w-7 h-7 text-zinc-200" />
+                <div className="text-center px-5 pt-10 pb-16 sm:py-0 space-y-2.5 sm:space-y-3">
+                  <div className="w-11 h-11 sm:w-16 sm:h-16 mx-auto rounded-2xl liquid-pill flex items-center justify-center">
+                    <Camera className="w-5 h-5 sm:w-7 sm:h-7 text-zinc-200" />
                   </div>
                   <div className="space-y-1">
-                    <p className="text-sm font-medium text-zinc-100">
+                    <p className="text-xs sm:text-sm font-medium text-zinc-100">
                       {cameraActive ? 'Camera paused' : 'Check your camera & mic'}
                     </p>
-                    <p className="text-xs text-zinc-400 max-w-xs mx-auto">
+                    <p className="text-[11px] sm:text-xs text-zinc-400 max-w-xs mx-auto">
                       {cameraError ||
                         'Preview how you look before jumping into a live video match.'}
                     </p>
@@ -298,7 +302,7 @@ export function LobbyView({
                     <button
                       type="button"
                       onClick={onEnableCamera}
-                      className="inline-flex items-center gap-2 px-4 py-2 rounded-full liquid-pill hover:bg-white/[0.16] text-xs font-medium text-white transition-colors"
+                      className="inline-flex items-center gap-2 px-4 py-1.5 sm:py-2 rounded-full liquid-pill hover:bg-white/[0.16] text-xs font-medium text-white transition-colors"
                     >
                       <Video className="w-3.5 h-3.5 text-[#0A84FF]" />
                       Enable Camera Preview
@@ -373,8 +377,8 @@ export function LobbyView({
               </div>
             </div>
 
-            {/* Clean Feature Strip */}
-            <div className="p-4 grid grid-cols-2 sm:grid-cols-3 gap-2 border-t border-white/[0.1] bg-black/20 text-center">
+            {/* Clean Feature Strip (Desktop / Tablet) */}
+            <div className="hidden sm:grid p-4 grid-cols-3 gap-2 border-t border-white/[0.1] bg-black/20 text-center">
               <div className="hidden sm:block space-y-0.5">
                 <p className="text-xs font-semibold text-white">Esc to Skip</p>
                 <p className="text-[11px] text-zinc-400">Fast rematch</p>

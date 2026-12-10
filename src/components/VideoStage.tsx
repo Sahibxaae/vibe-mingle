@@ -122,7 +122,7 @@ export function VideoStage({
         className={`relative flex-1 min-h-0 ${
           isFullscreen
             ? 'h-full rounded-none border-0'
-            : 'h-full lg:h-[calc(100dvh-7rem)] rounded-3xl sm:rounded-[28px] border border-white/[0.14]'
+            : 'h-full lg:h-[calc(100dvh-7rem)] rounded-none lg:rounded-[28px] border-0 lg:border lg:border-white/[0.14]'
         } bg-zinc-950 overflow-hidden shadow-[0_24px_60px_rgba(0,0,0,0.55)] flex items-center justify-center`}
       >
         {/* Partner Stage Backdrop */}

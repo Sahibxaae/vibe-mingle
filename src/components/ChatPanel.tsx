@@ -74,7 +74,7 @@ export function ChatPanel({
     <div
       className={`${
         chatMode === 'video' ? 'flex-1 min-h-0 lg:flex-none lg:col-span-4' : 'flex-1 min-h-0 w-full'
-      } flex flex-col rounded-3xl sm:rounded-[28px] liquid-glass overflow-hidden h-full lg:h-[calc(100dvh-7rem)] lg:min-h-[520px]`}
+      } flex flex-col rounded-none lg:rounded-[28px] liquid-glass overflow-hidden h-full lg:h-[calc(100dvh-7rem)] lg:min-h-[520px]`}
     >
       {/* Chat Header */}
       <div className="px-4 py-3.5 border-b border-white/[0.1] flex items-center justify-between gap-2 bg-black/20 shrink-0">
