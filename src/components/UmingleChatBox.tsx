@@ -161,7 +161,7 @@ export function UmingleChatBox({
               </p>
             </div>
           ) : (
-            <div className="space-y-2.5 pt-2">
+            <div className="mt-auto space-y-2.5 pt-4">
               {messages.map((m) =>
                 m.sender === 'system' ? (
                   <p key={m.id} className="text-xs text-zinc-400 leading-relaxed">
