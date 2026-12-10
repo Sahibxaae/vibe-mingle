@@ -10,28 +10,42 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT) || 3001;
-const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || '*';
+const RAW_ORIGINS = process.env.CLIENT_ORIGIN || '*';
+const ALLOWED_ORIGINS =
+  RAW_ORIGINS === '*'
+    ? '*'
+    : RAW_ORIGINS.split(',')
+        .map((o) => o.trim().replace(/\/$/, ''))
+        .filter(Boolean);
 
 const app = express();
-app.use(cors({ origin: CLIENT_ORIGIN }));
+app.use(cors({ origin: ALLOWED_ORIGINS }));
 
 app.get('/health', (_req, res) => {
   res.json({ ok: true, online: io.engine.clientsCount });
 });
 
-// Serve built frontend in production if dist/ exists
+// Serve built frontend in production if dist/ exists; otherwise show API status
 const distPath = path.resolve(__dirname, '../dist');
 if (fs.existsSync(distPath)) {
   app.use(express.static(distPath));
   app.use((_req, res) => {
     res.sendFile(path.join(distPath, 'index.html'));
   });
+} else {
+  app.get('/', (_req, res) => {
+    res.json({
+      ok: true,
+      service: 'VibeMingle Signaling Server',
+      online: io.engine.clientsCount
+    });
+  });
 }
 
 const httpServer = createServer(app);
 const io = new Server(httpServer, {
   cors: {
-    origin: CLIENT_ORIGIN,
+    origin: ALLOWED_ORIGINS,
     methods: ['GET', 'POST']
   }
 });

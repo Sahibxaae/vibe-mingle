@@ -1,8 +1,6 @@
 # VibeMingle
 
-Instant 1-on-1 video and text chat built with **React, TypeScript, Tailwind CSS, Socket.IO, and WebRTC**.
-
-- **100% Free Stack:** Uses free Google STUN servers (`stun.l.google.com:19302`) and a Node.js + Socket.IO signaling server — no paid APIs or subscriptions required.
+Instant 1-on-1 chat with End-to-End Encryption (ECDH + AES-256-GCM), country geolocation, and anti-duplicate-tab protection.
 
 ---
 
@@ -16,22 +14,50 @@ Instant 1-on-1 video and text chat built with **React, TypeScript, Tailwind CSS,
    ```bash
    npm run dev
    ```
-3. Open **two browser tabs** at `http://localhost:5173` and click **Start Video Chat** or **Start Text Chat** in both tabs to match and test live chat/video!
+3. Open `http://localhost:5173`. To test matching locally as a second user, open a second **Incognito** window (normal tabs in the same browser share a `clientId` so one user cannot hold duplicate sessions).
 
 ---
 
-## Deploy for Free (No Experience Needed)
+## Deploy Frontend & Backend on Separate Platforms (Free)
 
-The easiest free way to deploy **both** the frontend and backend together in one place is **Render** (free tier):
+### Step 1: Deploy Backend on Render (Free)
 
-1. Push this folder to a **GitHub** repository.
-2. Go to [render.com](https://render.com) and sign in with GitHub.
-3. Click **New +** -> **Web Service** and select your repository.
-4. Use these settings:
+1. Push this repo to **GitHub**.
+2. Go to [render.com](https://render.com) -> **New +** -> **Web Service** -> select your repo.
+3. Configure:
    - **Runtime:** `Node`
-   - **Build Command:** `npm install && npm run build`
+   - **Build Command:** `npm install`
    - **Start Command:** `npm start`
    - **Instance Type:** `Free`
-5. Click **Create Web Service**. Render will give you a live `https://...onrender.com` URL (HTTPS is automatic, which is required for camera/mic access in browsers!).
+4. Click **Create Web Service** and copy your backend URL (e.g. `https://vibemingle-api.onrender.com`).
 
-> **Note on Render Free Tier:** Free services spin down after 15 minutes of inactivity, so the first visit after a break may take ~30 seconds to wake up. Also, some strict corporate/mobile networks require a TURN server for WebRTC; standard home Wi-Fi and most mobile networks work directly with the included free Google STUN servers.
+---
+
+### Step 2: Deploy Frontend on Vercel or Cloudflare Pages (Free)
+
+#### Option A: Vercel
+1. Go to [vercel.com](https://vercel.com) -> **Add New Project** -> import the same GitHub repo.
+2. **Framework Preset:** `Vite`
+3. **Build Command:** `npm run build`
+4. **Output Directory:** `dist`
+5. Add **Environment Variable**:
+   - **Name:** `VITE_SIGNALING_URL`
+   - **Value:** `https://vibemingle-api.onrender.com` *(your Render URL from Step 1, no trailing slash)*
+6. Click **Deploy** and copy your frontend URL (e.g. `https://vibemingle.vercel.app`).
+
+#### Option B: Cloudflare Pages
+1. Go to **Cloudflare Dashboard** -> **Workers & Pages** -> **Create** -> **Pages** -> connect GitHub repo.
+2. **Build command:** `npm run build`
+3. **Build output directory:** `dist`
+4. Add **Environment Variable**:
+   - `VITE_SIGNALING_URL` = `https://vibemingle-api.onrender.com`
+
+---
+
+### Step 3: Lock Backend CORS to Your Frontend URL
+
+1. Go back to your **Render** Web Service -> **Environment**.
+2. Add **Environment Variable**:
+   - **Key:** `CLIENT_ORIGIN`
+   - **Value:** `https://vibemingle.vercel.app` *(comma-separated if you have multiple domains)*
+3. Save — Render will restart automatically.

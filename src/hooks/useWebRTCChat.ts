@@ -10,9 +10,10 @@ import {
   type EncryptedPayload
 } from '../utils/crypto';
 
-const SIGNALING_URL =
+const RAW_SIGNALING_URL =
   import.meta.env.VITE_SIGNALING_URL ||
-  (import.meta.env.DEV ? 'http://localhost:3001' : window.location.origin);
+  (import.meta.env.DEV ? 'http://localhost:3001' : 'https://vibe-mingle.onrender.com');
+const SIGNALING_URL = RAW_SIGNALING_URL.replace(/\/$/, '');
 
 const ICE_SERVERS: RTCConfiguration = {
   iceServers: [
