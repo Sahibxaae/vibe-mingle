@@ -312,13 +312,14 @@ export function useWebRTCChat({
   }, [closePeerConnection, createPeerConnection, flushPendingCandidates]);
 
   const findMatch = useCallback(
-    (mode: ChatMode, country: CountryOption, interests: string[]) => {
+    (mode: ChatMode, country: CountryOption, interests: string[], userCountry = 'Unknown') => {
       closePeerConnection();
       socketRef.current?.emit('find-match', {
         mode,
         countryCode: country.code,
         countryName: country.name,
         countryFlag: country.flag,
+        userCountry,
         interests
       });
     },

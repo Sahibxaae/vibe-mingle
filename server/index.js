@@ -123,6 +123,10 @@ io.on('connection', (socket) => {
       countryCode: typeof payload.countryCode === 'string' ? payload.countryCode : 'GLOBAL',
       countryName: typeof payload.countryName === 'string' ? payload.countryName : 'Global Room',
       countryFlag: typeof payload.countryFlag === 'string' ? payload.countryFlag : '🌍',
+      userCountry:
+        typeof payload.userCountry === 'string' && payload.userCountry.trim()
+          ? payload.userCountry.trim().slice(0, 64)
+          : 'Unknown',
       interests: Array.isArray(payload.interests) ? payload.interests.slice(0, 8) : []
     };
 
@@ -153,7 +157,7 @@ io.on('connection', (socket) => {
       roomId,
       initiator: true,
       mode: candidate.mode,
-      partnerCountry: candidate.countryCode === 'GLOBAL' ? 'Global Room' : candidate.countryName,
+      partnerCountry: candidate.userCountry,
       partnerCountryFlag: candidate.countryFlag,
       sharedInterests
     });
@@ -162,7 +166,7 @@ io.on('connection', (socket) => {
       roomId,
       initiator: false,
       mode: peer.mode,
-      partnerCountry: peer.countryCode === 'GLOBAL' ? 'Global Room' : peer.countryName,
+      partnerCountry: peer.userCountry,
       partnerCountryFlag: peer.countryFlag,
       sharedInterests
     });

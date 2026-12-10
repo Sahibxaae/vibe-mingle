@@ -10,6 +10,7 @@ import type {
 } from './types/chat';
 import { playSoftTone } from './utils/audio';
 import { formatTime } from './utils/format';
+import { detectUserCountry } from './utils/geolocation';
 import { useMediaStream } from './hooks/useMediaStream';
 import { useLocalPeerChannel } from './hooks/useLocalPeerChannel';
 import { useWebRTCChat } from './hooks/useWebRTCChat';
@@ -31,11 +32,12 @@ const DEFAULT_SETTINGS: AppSettings = {
 
 export default function App() {
   // Core navigation & matchmaking state
-  const [chatMode, setChatMode] = useState<ChatMode>('video');
+  const [chatMode, setChatMode] = useState<ChatMode>('text');
   const [status, setStatus] = useState<ConnectionStatus>('lobby');
   const [interests, setInterests] = useState<string[]>(['Coding', 'Music']);
   const [interestInput, setInterestInput] = useState('');
   const [selectedCountry, setSelectedCountry] = useState('GLOBAL');
+  const [userCountry, setUserCountry] = useState('Unknown');
   const [ageConfirmed, setAgeConfirmed] = useState(true);
 
   // Active session state
@@ -76,6 +78,19 @@ export default function App() {
     setToast(msg);
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     toastTimerRef.current = window.setTimeout(() => setToast(null), 3000);
+  }, []);
+
+  // Detect user country via free geolocation on mount
+  useEffect(() => {
+    let active = true;
+    detectUserCountry().then((loc) => {
+      if (active && loc.countryName) {
+        setUserCountry(loc.countryName);
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Persist settings safely
@@ -157,10 +172,14 @@ export default function App() {
         setStatus('connected');
         playSoftTone('match', settings.soundEnabled);
 
+        const locationText =
+          session.country && session.country !== 'Unknown'
+            ? `Connected to someone from ${session.country}`
+            : 'Connected to someone';
         const matchSummary =
           session.sharedInterests.length > 0
-            ? `Connected to someone (${session.sharedInterests.join(', ')})`
-            : 'Connected to someone';
+            ? `${locationText} (${session.sharedInterests.join(', ')})`
+            : locationText;
 
         setMessages([
           {
@@ -237,16 +256,22 @@ export default function App() {
       const countryObj = COUNTRIES.find((c) => c.code === selectedCountry) || COUNTRIES[0];
 
       if (webrtc.socketConnected) {
-        webrtc.findMatch(activeMode, countryObj, interests);
+        webrtc.findMatch(activeMode, countryObj, interests, userCountry);
         return;
       }
 
       // Offline fallback preview when server is not running
       searchTimerRef.current = window.setTimeout(() => {
         const matchedInterests = interests.slice(0, 3);
+        const fallbackCountry =
+          countryObj.code === 'GLOBAL'
+            ? userCountry !== 'Unknown'
+              ? userCountry
+              : 'Global Room'
+            : countryObj.name;
         const session: PartnerSession = {
           id: `room-${Math.random().toString(36).slice(2, 8)}`,
-          country: countryObj.code === 'GLOBAL' ? 'Global Room' : countryObj.name,
+          country: fallbackCountry,
           countryFlag: countryObj.flag,
           sharedInterests: matchedInterests,
           mode: activeMode,
@@ -279,6 +304,7 @@ export default function App() {
       settings.autoBlurNewMatch,
       settings.soundEnabled,
       showToast,
+      userCountry,
       webrtc
     ]
   );
@@ -515,6 +541,7 @@ export default function App() {
             <UmingleChatBox
               chatMode={chatMode}
               status={status}
+              partner={partner}
               selectedCountry={selectedCountry}
               messages={messages}
               partnerTyping={partnerTyping}

@@ -8,11 +8,12 @@ import {
   Square
 } from 'lucide-react';
 import { COUNTRIES } from '../constants/chat';
-import type { ChatMessage, ChatMode, ConnectionStatus } from '../types/chat';
+import type { ChatMessage, ChatMode, ConnectionStatus, PartnerSession } from '../types/chat';
 
 interface UmingleChatBoxProps {
   chatMode: ChatMode;
   status: ConnectionStatus;
+  partner: PartnerSession | null;
   selectedCountry: string;
   messages: ChatMessage[];
   partnerTyping: boolean;
@@ -30,6 +31,7 @@ interface UmingleChatBoxProps {
 export function UmingleChatBox({
   chatMode,
   status,
+  partner,
   selectedCountry,
   messages,
   partnerTyping,
@@ -92,7 +94,11 @@ export function UmingleChatBox({
             {status === 'connected' && (
               <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-400">
                 <span className="w-2 h-2 rounded-full bg-[#22C55E]" />
-                <span>Connected to someone</span>
+                <span>
+                  {partner?.country && partner.country !== 'Unknown'
+                    ? `Connected to someone from ${partner.country}`
+                    : 'Connected to someone'}
+                </span>
               </span>
             )}
             {status === 'searching' && (

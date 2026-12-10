@@ -98,15 +98,15 @@ export function LobbyView({
             <div className="grid grid-cols-2 gap-1.5 p-1.5 rounded-full bg-black/35 border border-white/[0.1]">
               <button
                 type="button"
-                onClick={() => onChatModeChange('video')}
-                className={`flex items-center justify-center gap-2 py-2.5 px-4 rounded-full text-sm font-medium transition-all ${
-                  chatMode === 'video'
-                    ? 'bg-white text-[#0b0d12] shadow-md'
-                    : 'text-zinc-300 hover:text-white'
-                }`}
+                disabled
+                aria-disabled="true"
+                className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-full text-xs sm:text-sm font-medium text-zinc-500 cursor-not-allowed opacity-75"
               >
-                <Video className="w-4 h-4" />
-                <span>Video + Text</span>
+                <Video className="w-4 h-4 shrink-0" />
+                <span>Video</span>
+                <span className="px-1.5 py-0.5 rounded-full bg-white/[0.08] border border-white/[0.1] text-[10px] font-semibold text-zinc-300">
+                  Coming Soon
+                </span>
               </button>
               <button
                 type="button"
